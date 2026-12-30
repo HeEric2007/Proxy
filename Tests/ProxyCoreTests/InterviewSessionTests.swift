@@ -71,7 +71,9 @@ private actor FlakyAI: AIProvider {
         let outcome = outcomes.isEmpty ? .works : outcomes.removeFirst()
         return AsyncThrowingStream { stream in
             switch outcome {
-            case .works: stream.yield("SAY: Go on."); stream.finish()
+            case .works:
+                stream.yield(message.contains("only the TERMS") ? "TERMS: - WACC (say whack)" : "SAY: Go on.")
+                stream.finish()
             case .fails: stream.finish(throwing: Offline())
             case .hangs: stream.yield("SAY: Half a")
             }
@@ -235,5 +237,20 @@ private actor FlakyAI: AIProvider {
     session.steer(.moveOn)
     while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
     #expect(session.problem == "Offline." && session.guidance.sayNext == "Go on.")
+    await session.stop()
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func opensWithSomethingToSayAndHowToSayIt() async throws {
+    let session = InterviewSession(listener: FakeListener(), detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(questions: ["Why banking?", "What is WACC?"]), provider: FlakyAI([]))
+    session.open()
+    #expect(session.guidance.sayNext.hasSuffix("First question: Why banking?"))
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(session.guidance.terms == "- WACC (say whack)")
+    session.pick(2)
+    session.explainPicked()
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(session.pickedTerms == "- WACC (say whack)")
+    #expect(session.exchanges.isEmpty)
     await session.stop()
 }

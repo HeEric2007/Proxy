@@ -112,8 +112,9 @@ struct OverlayView: View {
             }
             .foregroundStyle(.secondary)
             Text(pickedQuestion ?? shown.sayNext).font(sayFont).fixedSize(horizontal: false, vertical: true)
-            if pickedQuestion == nil && !shown.terms.isEmpty {
-                bullets(shown.terms).font(.callout).foregroundStyle(.secondary)
+            let terms = pickedQuestion == nil ? shown.terms : session.pickedTerms
+            if !terms.isEmpty {
+                bullets(terms).font(.callout).foregroundStyle(.secondary)
             }
             if lookingBackAt == nil {
                 HStack {
@@ -127,7 +128,7 @@ struct OverlayView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.tint.opacity(0.16), in: .rect(cornerRadius: 12))
-        if !shown.meaning.isEmpty || session.isThinking { details }
+        if !shown.meaning.isEmpty { details }
     }
 
     @ViewBuilder private var details: some View {
@@ -202,7 +203,10 @@ struct OverlayView: View {
             }
             .help(done ? "Mark as not asked" : "Mark as asked")
             .accessibilityLabel(done ? "Asked" : "Not asked yet")
-            Button { session.pick(number) } label: {
+            Button {
+                session.pick(number)
+                session.explainPicked()
+            } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(question).fontWeight(isPicked ? .semibold : .regular)
                     if isPicked { Text("Asking next").font(.caption).foregroundStyle(.tint) }

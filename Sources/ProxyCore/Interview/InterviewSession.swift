@@ -30,6 +30,8 @@ public final class InterviewSession {
     public private(set) var covered: Set<Int> = []
     /// The planned question the interviewer chose to ask next. Clears once it has been asked.
     public private(set) var picked: Int?
+    /// How to say the picked question.
+    public private(set) var pickedTerms = ""
     /// Questions the interviewer marked as not asked, so the AI cannot check them off again by mistake.
     @ObservationIgnored private var notAsked: Set<Int> = []
     /// The AI needs telling when it was wrong about which questions were asked.
@@ -94,6 +96,7 @@ public final class InterviewSession {
         exchanges = []
         covered = []
         picked = nil
+        pickedTerms = ""
         notAsked = []
         changedByHand = false
         answeredWords = 0
@@ -253,6 +256,36 @@ public final class InterviewSession {
         exchanges.append(
             Exchange(id: exchanges.count, transcript: heard, guidance: guidance, seconds: seconds, reply: reply))
         save()
+    }
+
+    /// Suggests how to begin, so there is something to say before the candidate has spoken.
+    public func open() {
+        guard phase == .running, exchanges.isEmpty, guidance.sayNext.isEmpty else { return }
+        let first = setup.questions.first ?? "Tell me about yourself, and why this role interests you."
+        guidance.sayNext = "Hi, thanks for doing this. I have a helper listening that gives me feedback for you. "
+            + "Ready? First question: \(first)"
+        explain(first) { [weak self] in self?.guidance.terms = $0 }
+    }
+
+    /// Looks up how to say the picked question.
+    public func explainPicked() {
+        pickedTerms = ""
+        guard let picked else { return }
+        explain(setup.questions[picked - 1]) { [weak self] in
+            if self?.picked == picked { self?.pickedTerms = $0 }
+        }
+    }
+
+    private func explain(_ question: String, show: @escaping (String) -> Void) {
+        guard phase == .running, !isThinking else { return }
+        isThinking = true
+        problem = nil
+        thinking = Task {
+            _ = await converse(
+                "The interviewer is about to read this out: \"\(question)\" Reply with only the TERMS lines for it."
+            ) { show(Guidance(reply: $0).terms) }
+            isThinking = false
+        }
     }
 
     /// Ways the interviewer can change what to say next.

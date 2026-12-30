@@ -170,6 +170,7 @@ final class AppModel {
         await session.start(setup: setup, provider: provider(for: ai), backup: backup.map(provider(for:)))
         guard session.phase == .running else { return }
         overlay.show()
+        session.open()
         hotKey = HotKey { [weak self] in self?.session.respondNow() }
     }
 
