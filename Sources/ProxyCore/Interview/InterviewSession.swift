@@ -296,7 +296,9 @@ public final class InterviewSession {
 
     private func checkForFinishedAnswer() {
         let now = Date()
-        detector.heard(unansweredWords: candidateWords - answeredWords, at: now)
+        let lastWords = transcript.entries.last { $0.speaker == .candidate }?.text
+        detector.heard(
+            unansweredWords: candidateWords - answeredWords, isQuestion: lastWords?.hasSuffix("?") == true, at: now)
         if !isThinking, !isPaused, detector.isFinished(at: now) { respondNow() }
     }
 

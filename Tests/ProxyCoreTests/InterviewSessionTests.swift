@@ -173,3 +173,18 @@ private actor FlakyAI: AIProvider {
     #expect(session.report.contains("## Answer 1 (talked for 1:15)"))
     await session.stop()
 }
+
+@MainActor @Test(.timeLimit(.minutes(1))) func answersShortQuestionsButNotShortRemarks() async throws {
+    let listener = FakeListener(), ai = FakeAI()
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 0.3))
+    await session.start(setup: InterviewSetup(), provider: ai)
+    await listener.say("Yeah, that works.", as: .candidate)
+    try await Task.sleep(for: .seconds(1))
+    #expect(await ai.messages.isEmpty)
+    await listener.say("Any questions for me?", as: .interviewer)
+    try await Task.sleep(for: .milliseconds(50))
+    await listener.say("What's the salary?", as: .candidate)
+    try await Task.sleep(for: .seconds(1))
+    #expect(await ai.messages.count == 1)
+    await session.stop()
+}

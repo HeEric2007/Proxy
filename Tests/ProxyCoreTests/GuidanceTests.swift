@@ -3,6 +3,7 @@ import Testing
 
 @Test func parsesEverySection() {
     let guidance = Guidance(reply: """
+    REPLY: It is a team of 12.
     SAY: Why unlevered?
     MEANT: They described a blended rate.
     WRONG:
@@ -13,6 +14,7 @@ import Testing
     **BETTER:** WACC discounts unlevered cash flow.
     COVERED: 1, 3
     """)
+    #expect(guidance.reply == "It is a team of 12.")
     #expect(guidance.sayNext == "Why unlevered?")
     #expect(guidance.incorrect == "- Levered cash flow: it should be unlevered.\n- Tax: left out.")
     #expect(guidance.weak.isEmpty)

@@ -47,7 +47,11 @@ public enum InterviewPrompt {
         "possibly misheard" instead of calling it wrong.
 
         Reply in exactly this format, with no other text:
-        SAY: What the interviewer should say next, as natural speech, 1-2 sentences. Either one follow-up that \
+        REPLY: Only if the candidate just asked the interviewer something: the answer to give, as natural speech, 1-2 \
+        sentences. Take facts about the job only from the role and listing. If they do not say, have the interviewer \
+        say they will find out, and never make up details such as pay, hours or people. If the candidate wants help \
+        with a question, clarify it without giving the answer away. Otherwise write none.
+        SAY: What the interviewer should say next, after any reply, as natural speech, 1-2 sentences. Either one follow-up that \
         probes this answer, or a short transition into the next planned question not yet asked. Do not reveal \
         the right answer. Prefer moving on after two follow-ups.
         MEANT: What the candidate said, for someone outside the field. 1-2 sentences.
@@ -61,7 +65,7 @@ public enum InterviewPrompt {
         clearer structure and invite another try, without giving the answer away. Write none if the answer was \
         strong or they have not answered yet.
         BETTER: A stronger version of the answer in at most 3 sentences. Never invent experience for the candidate; \
-        use only what they said or what is on the resume.
+        use only what they said or what is on the resume. Write none if they were asking, not answering.
         COVERED: Numbers of all planned questions asked so far, separated by commas, or none.
         """
     }

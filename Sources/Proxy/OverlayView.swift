@@ -40,7 +40,7 @@ struct OverlayView: View {
             if !session.isPaused && !session.hasHeardCandidate {
                 listeningHint
             }
-            if !session.guidance.sayNext.isEmpty { guidance }
+            if !session.guidance.sayNext.isEmpty || !session.guidance.reply.isEmpty { guidance }
             if !session.setup.questions.isEmpty { questions }
             transcript
         }
@@ -89,6 +89,16 @@ struct OverlayView: View {
     }
 
     @ViewBuilder private var guidance: some View {
+        if !shown.reply.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("They asked you something. You could answer").font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(shown.reply).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.purple.opacity(0.2), in: .rect(cornerRadius: 12))
+        }
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(lookingBackAt == nil ? "Say next" : "Suggested then").font(.subheadline.weight(.semibold))
