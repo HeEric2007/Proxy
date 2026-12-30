@@ -10,6 +10,9 @@ struct SetupView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                if !model.session.exchanges.isEmpty && model.session.phase == .idle {
+                    Section("Last interview") { ReportRow(session: model.session) }
+                }
                 Section("Interview") {
                     TextField("Role", text: $model.role, prompt: Text("e.g. Investment banking analyst"))
                     LabeledContent("Job listing") {
@@ -35,9 +38,6 @@ struct SetupView: View {
                     Picker("Model", selection: $model.model) {
                         ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
                     }
-                }
-                if !model.session.exchanges.isEmpty && model.session.phase == .idle {
-                    Section("Last interview") { ReportRow(session: model.session) }
                 }
             }
             .formStyle(.grouped)

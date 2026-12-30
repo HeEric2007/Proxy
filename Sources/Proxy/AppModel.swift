@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 import ProxyCore
 
@@ -109,5 +109,8 @@ final class AppModel {
         hotKey = nil
         overlay.hide()
         await session.stop()
+        // The feedback report is waiting in the setup window.
+        NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
     }
 }
