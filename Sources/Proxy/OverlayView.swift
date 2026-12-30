@@ -4,6 +4,9 @@ import SwiftUI
 struct OverlayView: View {
     let model: AppModel
     @State private var showsTranscript = false
+    /// Shows only what the interviewer has to say, in larger text.
+    @AppStorage("simpleView") private var isSimple = false
+    private var sayFont: Font { (isSimple ? Font.title : .title3).weight(.medium) }
     /// The earlier answer being looked at, or nil to follow the call.
     @State private var lookingBackAt: Int?
 
@@ -44,7 +47,7 @@ struct OverlayView: View {
                 guidance
             }
             if !session.setup.questions.isEmpty { questions }
-            transcript
+            if !isSimple { transcript }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
@@ -95,7 +98,7 @@ struct OverlayView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("They asked you something. You could answer").font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                Text(shown.reply).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                Text(shown.reply).font(sayFont).fixedSize(horizontal: false, vertical: true)
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,7 +111,7 @@ struct OverlayView: View {
                 if answerCount > 1 { answerPicker }
             }
             .foregroundStyle(.secondary)
-            Text(pickedQuestion ?? shown.sayNext).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            Text(pickedQuestion ?? shown.sayNext).font(sayFont).fixedSize(horizontal: false, vertical: true)
             if pickedQuestion == nil && !shown.terms.isEmpty {
                 bullets(shown.terms).font(.callout).foregroundStyle(.secondary)
             }
@@ -128,11 +131,27 @@ struct OverlayView: View {
     }
 
     @ViewBuilder private var details: some View {
+        if isSimple {
+            tip
+            if !shown.incorrect.isEmpty {
+                Label("Part of that was incorrect. Open the full view to see what.", systemImage: "exclamationmark.circle")
+                    .foregroundStyle(.red)
+            }
+        } else {
+            feedback
+        }
+    }
+
+    @ViewBuilder private var tip: some View {
+        if !shown.again.isEmpty { section("Compared with last time", color: .blue) { Text(shown.again) } }
+        if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
+    }
+
+    @ViewBuilder private var feedback: some View {
         section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
         section("Incorrect", color: .red) { bullets(shown.incorrect) }
         section("Weak or missing", color: .orange) { bullets(shown.weak) }
-        if !shown.again.isEmpty { section("Compared with last time", color: .blue) { Text(shown.again) } }
-        if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
+        tip
         if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
     }
 
@@ -230,6 +249,11 @@ struct OverlayView: View {
                 Color.clear.frame(width: 0, height: 0)
             }
             Spacer(minLength: 0)
+            Button(isSimple ? "Full view" : "Simple view", systemImage: isSimple ? "list.bullet.rectangle" : "textformat.size") {
+                isSimple.toggle()
+            }
+            .labelStyle(.iconOnly)
+            .help(isSimple ? "Show all the feedback" : "Show only what to say, in larger text")
             Button(session.isPaused ? "Resume" : "Pause", systemImage: session.isPaused ? "play.fill" : "pause.fill") {
                 Task { await session.setPaused(!session.isPaused) }
             }
