@@ -1,0 +1,126 @@
+import AVFoundation
+import Speech
+
+/// Turns one audio stream into text on this Mac. Audio is never saved or uploaded.
+public final class LiveTranscriber: @unchecked Sendable {
+    public struct Update: Sendable, Equatable {
+        public let text: String
+        /// False while the words may still change as more audio arrives.
+        public let isFinal: Bool
+    }
+
+    public enum Failure: LocalizedError {
+        case unsupportedLanguage
+        case noAudioFormat
+
+        public var errorDescription: String? {
+            switch self {
+            case .unsupportedLanguage: "This Mac cannot transcribe that language."
+            case .noAudioFormat: "The speech model did not provide an audio format."
+            }
+        }
+    }
+
+    private let locale: Locale
+    private let vocabulary: [String]
+    private let queue = DispatchQueue(label: "proxy.transcriber", qos: .userInitiated)
+    private var analyzer: SpeechAnalyzer?
+    private var input: AsyncStream<AnalyzerInput>.Continuation?
+    private var target: AVAudioFormat?
+    private var converter: AVAudioConverter?
+    private var results: Task<Void, Error>?
+
+    /// `vocabulary` holds names and jargon the model should expect to hear.
+    public init(locale: Locale = Locale(identifier: "en-US"), vocabulary: [String] = []) {
+        self.locale = locale
+        self.vocabulary = vocabulary
+    }
+
+    public func start(onUpdate: @escaping @Sendable (Update) -> Void) async throws {
+        guard let supported = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else {
+            throw Failure.unsupportedLanguage
+        }
+        let transcriber = SpeechTranscriber(
+            locale: supported, transcriptionOptions: [],
+            reportingOptions: [.volatileResults], attributeOptions: [])
+        // Downloads Apple's speech model the first time only.
+        if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await request.downloadAndInstall()
+        }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+            throw Failure.noAudioFormat
+        }
+
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        if !vocabulary.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = vocabulary
+            try await analyzer.setContext(context)
+        }
+        try await analyzer.prepareToAnalyze(in: format)
+        let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
+        results = Task {
+            for try await result in transcriber.results {
+                onUpdate(Update(text: String(result.text.characters), isFinal: result.isFinal))
+            }
+        }
+        try await analyzer.start(inputSequence: stream)
+        queue.sync {
+            self.analyzer = analyzer
+            self.target = format
+            self.input = continuation
+        }
+    }
+
+    /// Safe to call from audio threads.
+    public func append(_ buffer: AVAudioPCMBuffer) {
+        nonisolated(unsafe) let buffer = buffer
+        queue.async {
+            guard let input = self.input, let converted = self.convert(buffer) else { return }
+            input.yield(AnalyzerInput(buffer: converted))
+        }
+    }
+
+    /// Commits words still marked as changeable, for when the speaker has clearly stopped.
+    public func flush() async throws {
+        try await queue.sync { analyzer }?.finalize(through: nil)
+    }
+
+    public func stop() async {
+        let analyzer = queue.sync {
+            input?.finish()
+            input = nil
+            converter = nil
+            defer { self.analyzer = nil }
+            return self.analyzer
+        }
+        try? await analyzer?.finalizeAndFinishThroughEndOfInput()
+        _ = try? await results?.value
+        results = nil
+    }
+
+    private func convert(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        guard let target else { return nil }
+        if buffer.format == target { return buffer }
+        if converter?.inputFormat != buffer.format {
+            converter = AVAudioConverter(from: buffer.format, to: target)
+            converter?.primeMethod = .none
+        }
+        guard let converter else { return nil }
+        let ratio = target.sampleRate / buffer.format.sampleRate
+        let capacity = AVAudioFrameCount((Double(buffer.frameLength) * ratio).rounded(.up)) + 16
+        guard let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return nil }
+        var consumed = false
+        var error: NSError?
+        converter.convert(to: output, error: &error) { _, status in
+            if consumed {
+                status.pointee = .noDataNow
+                return nil
+            }
+            consumed = true
+            status.pointee = .haveData
+            return buffer
+        }
+        return error == nil && output.frameLength > 0 ? output : nil
+    }
+}
