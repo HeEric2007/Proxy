@@ -34,8 +34,8 @@ the first time you start an interview.
 
 1. Enter the role, drop in the job listing as a PDF (Cmd+P > Save as PDF), and add your questions.
 2. Put on headphones, so your microphone does not pick up the candidate.
-3. Click **Start interview**. Advice appears about three seconds after the candidate stops talking. Press
-   Control+Option+Space to get it sooner. The arrows step back through earlier answers.
+3. Click **Start interview**. Advice appears about three seconds after the candidate stops talking. Click
+   **Answer now** or press Control+Option+Space to get it sooner. The arrows step back through earlier answers.
 
 ## Privacy
 

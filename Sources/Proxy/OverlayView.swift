@@ -115,14 +115,14 @@ struct OverlayView: View {
 
     private var controls: some View {
         HStack {
-            Button("Respond now") { session.respondNow() }
-                .disabled(session.isThinking)
-                .help("Get advice without waiting for a pause (\(HotKey.label))")
-            if session.isThinking {
-                ProgressView().controlSize(.small).accessibilityLabel("Claude is answering")
-            } else {
-                Text(HotKey.label).font(.caption).foregroundStyle(.secondary)
+            Button { session.respondNow() } label: {
+                Label(session.isThinking ? "Answering…" : "Answer now", systemImage: "sparkles")
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(session.isThinking)
+            .help("Get advice without waiting for a pause (\(HotKey.label))")
+            Text(HotKey.label).font(.caption).foregroundStyle(.secondary)
             Spacer()
             Button("End interview") { Task { await model.stop() } }
         }

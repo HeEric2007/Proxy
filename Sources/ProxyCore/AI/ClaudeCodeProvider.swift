@@ -95,7 +95,7 @@ public actor ClaudeCodeProvider: AIProvider {
         }
         do {
             if process?.isRunning != true { try relaunch() }
-            guard let input else { throw Failure.stopped("Press Respond now to reconnect.") }
+            guard let input else { throw Failure.stopped("Press Answer now to reconnect.") }
             let body: [String: Any] = ["type": "user", "message": ["role": "user", "content": message]]
             var data = try JSONSerialization.data(withJSONObject: body)
             data.append(0x0A)
@@ -138,7 +138,7 @@ public actor ClaudeCodeProvider: AIProvider {
 
     private func ended(_ source: Process) {
         guard source === process else { return }
-        finish(throwing: Failure.stopped("Press Respond now to reconnect."))
+        finish(throwing: Failure.stopped("Press Answer now to reconnect."))
         process = nil
         input = nil
     }
