@@ -97,7 +97,16 @@ struct OverlayView: View {
         section("Your questions") {
             ForEach(Array(session.setup.questions.enumerated()), id: \.offset) { index, question in
                 let done = session.covered.contains(index + 1)
-                Label(question, systemImage: done ? "checkmark.circle.fill" : "circle")
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(question)
+                        if !done, let note = model.questionNotes[question] {
+                            Text("Good answer: \(note)").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                } icon: {
+                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                }
                     .foregroundStyle(done ? .secondary : .primary)
                     .accessibilityValue(done ? "Asked" : "Not asked yet")
             }

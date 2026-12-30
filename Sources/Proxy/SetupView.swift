@@ -26,6 +26,28 @@ struct SetupView: View {
                 }
                 Section("Questions you plan to ask, one per line") {
                     HintedEditor(text: $model.questions, hint: "e.g. What is WACC?")
+                    HStack {
+                        Button(model.isWritingQuestions ? "Writing questions…" : "Suggest questions", systemImage: "sparkles") {
+                            Task { await model.writeQuestions() }
+                        }
+                        .disabled(!model.canWriteQuestions)
+                        if model.isWritingQuestions { ProgressView().controlSize(.small) }
+                        Spacer()
+                        Text("Based on the role, listing and resume").font(.callout).foregroundStyle(.secondary)
+                    }
+                    if let problem = model.questionProblem { Text(problem).foregroundStyle(.red) }
+                    if model.setup.questions.contains(where: { model.questionNotes[$0] != nil }) {
+                        DisclosureGroup("What good answers cover") {
+                            ForEach(model.setup.questions, id: \.self) { question in
+                                if let note = model.questionNotes[question] {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(question)
+                                        Text(note).font(.callout).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 Section("AI") {
                     Picker("Connect with", selection: $model.ai) {

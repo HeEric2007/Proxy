@@ -47,6 +47,10 @@ final class AppModel {
     var jobListing: String { didSet { defaults.set(jobListing, forKey: "jobListing") } }
     var resume: String { didSet { defaults.set(resume, forKey: "resume") } }
     var questions: String { didSet { defaults.set(questions, forKey: "questions") } }
+    /// What a good answer covers, for each suggested question.
+    var questionNotes: [String: String] { didSet { defaults.set(questionNotes, forKey: "questionNotes") } }
+    private(set) var isWritingQuestions = false
+    private(set) var questionProblem: String?
     var ai: AIChoice { didSet { defaults.set(ai.rawValue, forKey: "ai") } }
     var model: ModelChoice { didSet { defaults.set(model.rawValue, forKey: "model") } }
     var usesBackup: Bool { didSet { defaults.set(usesBackup, forKey: "usesBackup") } }
@@ -70,6 +74,7 @@ final class AppModel {
         jobListing = defaults.string(forKey: "jobListing") ?? ""
         resume = defaults.string(forKey: "resume") ?? ""
         questions = defaults.string(forKey: "questions") ?? ""
+        questionNotes = defaults.dictionary(forKey: "questionNotes") as? [String: String] ?? [:]
         ai = defaults.string(forKey: "ai").flatMap(AIChoice.init) ?? .claudePlan
         model = defaults.string(forKey: "model").flatMap(ModelChoice.init) ?? .sonnet
         usesBackup = defaults.object(forKey: "usesBackup") as? Bool ?? true
@@ -101,6 +106,37 @@ final class AppModel {
         case .claudeKey:
             keychain.save(apiKey)
             return AnthropicAPIProvider(key: apiKey, model: model.rawValue)
+        }
+    }
+
+    /// The chosen AI, then the backup if it is turned on.
+    private var providers: [any AIProvider] {
+        [provider(for: ai)] + (usesBackup ? [provider(for: backup)] : [])
+    }
+
+    var canWriteQuestions: Bool {
+        !isWritingQuestions && session.phase == .idle && (ai != .claudeKey || !apiKey.isEmpty)
+            && !(setup.role.isEmpty && jobListing.isEmpty)
+    }
+
+    /// Adds suggestions below whatever is already in the list.
+    func writeQuestions() async {
+        guard canWriteQuestions else { return }
+        isWritingQuestions = true
+        questionProblem = nil
+        defer { isWritingQuestions = false }
+        do {
+            let reply = try await oneAnswer(
+                to: QuestionWriter.request, systemPrompt: QuestionWriter.systemPrompt(for: setup), from: providers)
+            let written = QuestionWriter.parse(reply)
+            guard !written.isEmpty else {
+                questionProblem = "The AI did not return any questions. Try again."
+                return
+            }
+            questions = (setup.questions + written.map(\.text)).joined(separator: "\n")
+            for question in written where !question.goodAnswer.isEmpty { questionNotes[question.text] = question.goodAnswer }
+        } catch {
+            questionProblem = error.localizedDescription
         }
     }
 
