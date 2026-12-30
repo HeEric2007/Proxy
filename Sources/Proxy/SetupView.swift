@@ -36,6 +36,9 @@ struct SetupView: View {
                         ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
                     }
                 }
+                if !model.session.exchanges.isEmpty && model.session.phase == .idle {
+                    Section("Last interview") { ReportRow(session: model.session) }
+                }
             }
             .formStyle(.grouped)
             Divider()
