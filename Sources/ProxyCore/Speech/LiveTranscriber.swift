@@ -7,6 +7,11 @@ public final class LiveTranscriber: @unchecked Sendable {
         public let text: String
         /// False while the words may still change as more audio arrives.
         public let isFinal: Bool
+
+        public init(text: String, isFinal: Bool) {
+            self.text = text
+            self.isFinal = isFinal
+        }
     }
 
     public enum Failure: LocalizedError {

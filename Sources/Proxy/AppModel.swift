@@ -47,7 +47,11 @@ final class AppModel {
     var apiKey: String
     var importProblem: String?
 
+    #if DEBUG
+    let session = DemoListener.isRequested ? InterviewSession(listener: DemoListener()) : InterviewSession()
+    #else
     let session = InterviewSession()
+    #endif
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let keychain = KeychainStore()
