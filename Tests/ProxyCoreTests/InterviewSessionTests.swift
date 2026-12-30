@@ -253,3 +253,21 @@ private actor FlakyAI: AIProvider {
     #expect(session.exchanges.isEmpty)
     await session.stop()
 }
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aTypedNoteRedoesTheLastAnswer() async throws {
+    let listener = FakeListener(), ai = FlakyAI([.works, .works, .fails, .fails])
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(), provider: ai)
+    try await answer("A fast hard rate.", in: session, from: listener)
+    #expect(await session.tell("They said heart rate."))
+    #expect(await ai.messages.last?.contains("\"They said heart rate.\"") == true)
+    #expect(session.exchanges.count == 1)
+    #expect(session.report.contains("Note from the interviewer: They said heart rate."))
+
+    // A note that cannot be sent changes nothing.
+    let before = session.guidance
+    #expect(await session.tell("Another note") == false)
+    #expect(session.guidance == before && session.exchanges.last?.notes.count == 1)
+    #expect(await session.tell("  ") == false)
+    await session.stop()
+}

@@ -2,6 +2,8 @@ import Foundation
 
 /// The AI's advice after an answer. It can be parsed from a half-finished reply while it streams in.
 public struct Guidance: Sendable, Equatable {
+    /// The AI's reply to a note the interviewer typed.
+    public var note = ""
     /// An answer to something the candidate asked the interviewer.
     public var reply = ""
     public var sayNext = ""
@@ -39,6 +41,7 @@ public struct Guidance: Sendable, Equatable {
             let bare = text.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".-* "))
             return bare == "none" ? "" : text
         }
+        note = optional("NOTE")
         self.reply = optional("REPLY")
         sayNext = section("SAY")
         again = optional("AGAIN")
@@ -51,7 +54,7 @@ public struct Guidance: Sendable, Equatable {
         covered = Set(section("COVERED").split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) })
     }
 
-    private static let tags = ["REPLY", "SAY", "TERMS", "MEANT", "WRONG", "WEAK", "AGAIN", "HELP", "BETTER", "COVERED"]
+    private static let tags = ["NOTE", "REPLY", "SAY", "TERMS", "MEANT", "WRONG", "WEAK", "AGAIN", "HELP", "BETTER", "COVERED"]
 
     private static func heading(in line: String) -> (String, String)? {
         let bare = line.trimmingCharacters(in: CharacterSet(charactersIn: "*# "))

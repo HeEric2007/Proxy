@@ -4,6 +4,8 @@ import SwiftUI
 struct OverlayView: View {
     let model: AppModel
     @State private var showsTranscript = false
+    @State private var note = ""
+    @State private var isSending = false
     /// Shows only what the interviewer has to say, in larger text.
     @AppStorage("simpleView") private var isSimple = false
     private var sayFont: Font { (isSimple ? Font.title : .title3).weight(.medium) }
@@ -23,6 +25,7 @@ struct OverlayView: View {
             // Without clipping, scrolled advice covers the status line.
             ScrollView { content }.clipped()
             Divider()
+            noteField
             controls
         }
         .ignoresSafeArea(edges: .top)
@@ -243,6 +246,41 @@ struct OverlayView: View {
             .padding(.top, 6)
         }
         .foregroundStyle(.secondary)
+    }
+
+    /// For fixing misheard words or asking the AI something.
+    private var noteField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !session.guidance.note.isEmpty && lookingBackAt == nil {
+                Text(session.guidance.note).font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                TextField("Fix what it misheard, or ask it something", text: $note)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(sendNote)
+                if isSending {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button("Send", systemImage: "arrow.up.circle.fill", action: sendNote)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
+                        .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 10)
+    }
+
+    private func sendNote() {
+        guard !isSending else { return }
+        isSending = true
+        lookingBackAt = nil
+        Task {
+            if await session.tell(note) { note = "" }
+            isSending = false
+        }
     }
 
     private var controls: some View {

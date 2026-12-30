@@ -11,6 +11,8 @@ public final class InterviewSession {
     public struct Exchange: Identifiable, Sendable, Equatable {
         public let id: Int
         public let transcript: String
+        /// What the interviewer typed about this answer.
+        public var notes: [String] = []
         public internal(set) var guidance: Guidance
         /// How long the candidate talked.
         public var seconds: TimeInterval = 0
@@ -323,6 +325,43 @@ public final class InterviewSession {
         }
         if reply == nil { guidance = before }
         if let last = exchanges.indices.last { exchanges[last].guidance = guidance }
+    }
+
+    /// Sends a correction or question the interviewer typed, and redoes the feedback on the last answer to match.
+    /// Returns false if it could not be sent, so the note can be tried again.
+    public func tell(_ note: String) async -> Bool {
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !note.isEmpty else { return false }
+        // Advice may be on its way already. The note should apply to that answer.
+        while phase == .running, isThinking { try? await Task.sleep(for: .milliseconds(50)) }
+        guard phase == .running else { return false }
+        isThinking = true
+        problem = nil
+        let before = guidance
+        let work = Task {
+            let message = """
+            The interviewer typed this to you; the candidate did not say it: "\(note)"
+            Start your reply with a line "NOTE: " that answers the interviewer in 1-2 sentences, such as confirming a \
+            correction. Then give the usual sections again for the candidate's last answer. If the note corrects \
+            something misheard, use the corrected words from now on and drop any criticism caused by the mistake. If it \
+            changes nothing, repeat the sections as they were. This is not another try by the candidate.
+            """
+            let reply = await converse(message) { self.guidance = Guidance(reply: $0) }
+            isThinking = false
+            guard let reply else {
+                if !Task.isCancelled { guidance = before }
+                return false
+            }
+            if let last = exchanges.indices.last {
+                exchanges[last].guidance = guidance
+                exchanges[last].reply = reply
+                exchanges[last].notes.append(note)
+                save()
+            }
+            return true
+        }
+        thinking = Task { _ = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() } }
+        return await work.value
     }
 
     private var askedSoFar: String {

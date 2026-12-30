@@ -84,7 +84,7 @@ public enum InterviewPrompt {
     /// Lets a different AI, or a restarted one, pick up in the middle of an interview.
     static func system(for setup: InterviewSetup, continuing exchanges: [InterviewSession.Exchange]) -> String {
         guard !exchanges.isEmpty else { return system(for: setup) }
-        let past = exchanges.map { "\($0.transcript)\n\nYour reply:\n\($0.reply)" }.joined(separator: "\n\n")
+        let past = exchanges.map { "\(([$0.transcript] + $0.notes.map { "(The interviewer typed: \($0))" }).joined(separator: "\n"))\n\nYour reply:\n\($0.reply)" }.joined(separator: "\n\n")
         return system(for: setup) + "\n\n<interview_so_far>\n\(past)\n</interview_so_far>"
     }
 }

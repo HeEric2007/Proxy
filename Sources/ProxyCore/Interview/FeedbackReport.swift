@@ -16,6 +16,7 @@ public enum FeedbackReport {
             parts.append("## Answer \(number + 1)"
                 + (exchange.seconds >= 1 ? " (talked for \(exchange.seconds.minutesAndSeconds))" : ""))
             parts.append(exchange.transcript.split(separator: "\n").map { "> \($0)" }.joined(separator: "\n>\n"))
+            parts += exchange.notes.map { "Note from the interviewer: \($0)" }
             let guidance = exchange.guidance
             let sections = [("Incorrect", guidance.incorrect), ("Weak or missing", guidance.weak),
                             ("Compared with last time", guidance.again),
