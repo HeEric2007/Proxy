@@ -67,6 +67,9 @@ struct SetupView: View {
                         Text("The interview is sent there only if that happens.")
                     }
                 }
+                if model.session.phase == .idle {
+                    Section("Sound check") { SoundCheckView(check: model.soundCheck) }
+                }
             }
             .formStyle(.grouped)
             Divider()

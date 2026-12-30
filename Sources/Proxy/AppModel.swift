@@ -63,6 +63,8 @@ final class AppModel {
     let session = InterviewSession(archive: InterviewArchive())
     #endif
 
+    let soundCheck = SoundCheck()
+
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let keychain = KeychainStore()
     @ObservationIgnored private lazy var overlay = OverlayController(model: self)
@@ -141,6 +143,7 @@ final class AppModel {
     }
 
     func start() async {
+        await soundCheck.stop()
         await session.start(setup: setup, provider: provider(for: ai), backup: usesBackup ? provider(for: backup) : nil)
         guard session.phase == .running else { return }
         overlay.show()
