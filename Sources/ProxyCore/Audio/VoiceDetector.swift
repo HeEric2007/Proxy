@@ -26,9 +26,10 @@ public struct VoiceDetector: Sendable {
         return true
     }
 
-    /// The moment speech began at or after a time, since the speech model can include the quiet before it.
+    /// The moment speech began at or after a time, since the speech model can include the quiet before it, and even
+    /// the last moments of whatever was said before that.
     public func speechStart(after time: Double) -> Double {
-        guard let stretch = stretches.first(where: { $0.upperBound > time + 0.1 }) else { return time }
+        guard let stretch = stretches.first(where: { $0.upperBound > time + 0.4 }) else { return time }
         return max(time, stretch.lowerBound)
     }
 

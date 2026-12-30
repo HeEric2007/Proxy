@@ -15,6 +15,7 @@ import Testing
     #expect(detector.stretches.count == 2)
     #expect(abs(detector.speechStart(after: 0) - 3) < 0.11)
     #expect(abs(detector.speechStart(after: 6.2) - 9) < 0.11)
+    #expect(abs(detector.speechStart(after: 5.8) - 9) < 0.11)
 }
 
 @Test func adaptsToASteadyFan() {
