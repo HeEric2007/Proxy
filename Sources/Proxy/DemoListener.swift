@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Plays a scripted call so the overlay can be checked without a microphone or a second person.
 /// Run a debug build with --demo. It uses the real AI connection. Set PROXY_SNAPSHOT to a path to save a
-/// picture of the overlay after the first answer.
+/// picture of the overlay after the second answer.
 actor DemoListener: CallListening {
     static let isRequested = ProcessInfo.processInfo.arguments.contains("--demo")
 
@@ -16,9 +16,11 @@ actor DemoListener: CallListening {
             let lines: [(Speaker, String)] = [
                 (.interviewer, "What is WACC?"),
                 (.candidate, "It's the blended return debt and equity investors expect, and you use it to discount levered free cash flow."),
+                (.interviewer, "Can you walk me through a DCF?"),
+                (.candidate, "You project free cash flows for five years, add a terminal value, and discount it all back to today."),
             ]
-            for (speaker, line) in lines {
-                try? await Task.sleep(for: .seconds(1))
+            for (index, (speaker, line)) in lines.enumerated() {
+                try? await Task.sleep(for: .seconds(index == 2 ? 8 : 1))
                 guard !Task.isCancelled else { return }
                 onEvent(.words(speaker, .init(text: line, isFinal: true)))
             }
@@ -31,11 +33,13 @@ actor DemoListener: CallListening {
 
 extension AppModel {
     func startDemo() async {
+        let typed = (role, questions)
         role = "Investment banking analyst"
         questions = "What is WACC?\nWalk me through a DCF."
         await start()
+        (role, questions) = typed
         guard let path = ProcessInfo.processInfo.environment["PROXY_SNAPSHOT"] else { return }
-        while session.exchanges.isEmpty && session.problem == nil { try? await Task.sleep(for: .milliseconds(200)) }
+        while session.exchanges.count < 2 && session.problem == nil { try? await Task.sleep(for: .milliseconds(200)) }
         OverlayView(model: self).saveSnapshot(to: URL(filePath: path))
     }
 }
