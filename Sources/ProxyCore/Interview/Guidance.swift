@@ -3,6 +3,8 @@ import Foundation
 /// The AI's advice after an answer. It can be parsed from a half-finished reply while it streams in.
 public struct Guidance: Sendable, Equatable {
     public var sayNext = ""
+    /// Something the interviewer can read out to help the candidate improve this answer.
+    public var help = ""
     public var meaning = ""
     public var incorrect = ""
     public var weak = ""
@@ -32,6 +34,7 @@ public struct Guidance: Sendable, Equatable {
             return bare == "none" ? "" : text
         }
         sayNext = section("SAY")
+        help = optional("HELP")
         meaning = section("MEANT")
         incorrect = optional("WRONG")
         weak = optional("WEAK")
@@ -39,7 +42,7 @@ public struct Guidance: Sendable, Equatable {
         covered = Set(section("COVERED").split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) })
     }
 
-    private static let tags = ["SAY", "MEANT", "WRONG", "WEAK", "BETTER", "COVERED"]
+    private static let tags = ["SAY", "MEANT", "WRONG", "WEAK", "HELP", "BETTER", "COVERED"]
 
     private static func heading(in line: String) -> (String, String)? {
         let bare = line.trimmingCharacters(in: CharacterSet(charactersIn: "*# "))

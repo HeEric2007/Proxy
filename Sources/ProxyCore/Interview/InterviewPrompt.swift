@@ -19,6 +19,7 @@ public enum InterviewPrompt {
     public static func system(for setup: InterviewSetup) -> String {
         let questions = setup.questions.enumerated()
             .map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+        // The tip comes after the critique. Asked for first, it made ChatGPT miss mistakes.
         return """
         You help someone run a practice interview over a call. The candidate knows you are here and wants \
         honest feedback. The interviewer knows nothing about the field and reads your words during the call, \
@@ -54,6 +55,10 @@ public enum InterviewPrompt {
         (sure) or (check this). Only factual errors. Write none if there are none.
         WEAK: Up to 3 short bullets starting with "- " on vague claims, missing examples or skipped parts of \
         the question. Write none if there are none.
+        HELP: Friendly coaching the interviewer can read out to the candidate instead of moving on, 1-2 sentences, \
+        addressed to "you". Aim it at the most important problem in this answer: point them toward the fix or a \
+        clearer structure and invite another try, without giving the answer away. Write none if the answer was \
+        strong or they have not answered yet.
         BETTER: A stronger version of the answer in at most 3 sentences. Never invent experience for the candidate; \
         use only what they said or what is on the resume.
         COVERED: Numbers of all planned questions asked so far, separated by commas, or none.

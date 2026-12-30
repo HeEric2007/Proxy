@@ -112,6 +112,7 @@ func livePlanAnswersTwoTurns() async throws {
     }
     await provider.stop()
     #expect(replies[0].incorrect.lowercased().contains("unlevered"))
+    #expect(!replies[0].help.isEmpty)
     #expect(!replies[0].sayNext.isEmpty && !replies[0].meaning.isEmpty)
     #expect(replies[1].covered == [1, 2])
 }

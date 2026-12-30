@@ -93,7 +93,8 @@ struct OverlayView: View {
         section("What they meant") { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
         section("Incorrect", color: .red) { bullets(shown.incorrect) }
         section("Weak or missing", color: .orange) { bullets(shown.weak) }
-        if !shown.better.isEmpty { section("Better answer", color: .green) { Text(shown.better) } }
+        if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
+        if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
     }
 
     private var answerPicker: some View {

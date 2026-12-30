@@ -9,12 +9,14 @@ import Testing
     - Levered cash flow: it should be unlevered.
     - Tax: left out.
     WEAK: none
+    HELP: Think about who that cash belongs to, then try again.
     **BETTER:** WACC discounts unlevered cash flow.
     COVERED: 1, 3
     """)
     #expect(guidance.sayNext == "Why unlevered?")
     #expect(guidance.incorrect == "- Levered cash flow: it should be unlevered.\n- Tax: left out.")
     #expect(guidance.weak.isEmpty)
+    #expect(guidance.help == "Think about who that cash belongs to, then try again.")
     #expect(guidance.better == "WACC discounts unlevered cash flow.")
     #expect(guidance.covered == [1, 3])
 }
