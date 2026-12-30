@@ -101,7 +101,7 @@ struct OverlayView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.tint.opacity(0.16), in: .rect(cornerRadius: 12))
-        section("What they meant" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
+        section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
         section("Incorrect", color: .red) { bullets(shown.incorrect) }
         section("Weak or missing", color: .orange) { bullets(shown.weak) }
         if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
