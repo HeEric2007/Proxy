@@ -188,3 +188,26 @@ private actor FlakyAI: AIProvider {
     #expect(await ai.messages.count == 1)
     await session.stop()
 }
+
+@MainActor @Test(.timeLimit(.minutes(1))) func theInterviewerCanPickAndCheckOffQuestions() async throws {
+    let listener = FakeListener(), ai = FakeAI()
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(questions: ["What is WACC?", "Walk me through a DCF."]), provider: ai)
+    session.pick(2)
+    session.pick(9)
+    #expect(session.picked == 2)
+    // The AI says question 1 was asked, so the pick stays.
+    try await answer("It is a blended rate.", in: session, from: listener)
+    #expect(session.covered == [1] && session.picked == 2)
+
+    session.toggleAsked(2)
+    #expect(session.covered == [1, 2] && session.picked == nil)
+    session.toggleAsked(1)
+    try await answer("Something else.", in: session, from: listener)
+    #expect(session.covered == [2])
+
+    session.pick(1)
+    try await answer("It is a blended rate.", in: session, from: listener)
+    #expect(session.covered == [1, 2] && session.picked == nil)
+    await session.stop()
+}

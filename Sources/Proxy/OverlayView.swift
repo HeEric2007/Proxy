@@ -40,7 +40,9 @@ struct OverlayView: View {
             if !session.isPaused && !session.hasHeardCandidate {
                 listeningHint
             }
-            if !session.guidance.sayNext.isEmpty || !session.guidance.reply.isEmpty { guidance }
+            if !session.guidance.sayNext.isEmpty || !session.guidance.reply.isEmpty || session.picked != nil {
+                guidance
+            }
             if !session.setup.questions.isEmpty { questions }
             transcript
         }
@@ -101,21 +103,29 @@ struct OverlayView: View {
         }
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(lookingBackAt == nil ? "Say next" : "Suggested then").font(.subheadline.weight(.semibold))
+                Text(lookingBackAt != nil ? "Suggested then" : pickedQuestion != nil ? "Say next (your pick)" : "Say next").font(.subheadline.weight(.semibold))
                 Spacer()
                 if answerCount > 1 { answerPicker }
             }
             .foregroundStyle(.secondary)
-            Text(shown.sayNext).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            Text(pickedQuestion ?? shown.sayNext).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.tint.opacity(0.16), in: .rect(cornerRadius: 12))
+        if !shown.meaning.isEmpty || session.isThinking { details }
+    }
+
+    @ViewBuilder private var details: some View {
         section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
         section("Incorrect", color: .red) { bullets(shown.incorrect) }
         section("Weak or missing", color: .orange) { bullets(shown.weak) }
         if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
         if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
+    }
+
+    private var pickedQuestion: String? {
+        lookingBackAt == nil ? session.picked.map { session.setup.questions[$0 - 1] } : nil
     }
 
     private var talkedFor: String? {
@@ -142,23 +152,36 @@ struct OverlayView: View {
     }
 
     private var questions: some View {
-        section("Your questions") {
+        section("Your questions (click one to ask it next)") {
             ForEach(Array(session.setup.questions.enumerated()), id: \.offset) { index, question in
-                let done = session.covered.contains(index + 1)
-                Label {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(question)
-                        if !done, let note = model.questionNotes[question] {
-                            Text("Good answer: \(note)").font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                } icon: {
-                    Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                }
-                    .foregroundStyle(done ? .secondary : .primary)
-                    .accessibilityValue(done ? "Asked" : "Not asked yet")
+                questionRow(index + 1, question)
             }
         }
+    }
+
+    private func questionRow(_ number: Int, _ question: String) -> some View {
+        let done = session.covered.contains(number), isPicked = session.picked == number
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Button { session.toggleAsked(number) } label: {
+                Image(systemName: done ? "checkmark.circle.fill" : "circle").contentShape(.rect)
+            }
+            .help(done ? "Mark as not asked" : "Mark as asked")
+            .accessibilityLabel(done ? "Asked" : "Not asked yet")
+            Button { session.pick(number) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(question).fontWeight(isPicked ? .semibold : .regular)
+                    if isPicked { Text("Asking next").font(.caption).foregroundStyle(.tint) }
+                    if !done, let note = model.questionNotes[question] {
+                        Text("Good answer: \(note)").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
+            }
+            .help(isPicked ? "Go back to the AI's suggestion" : "Ask this next")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(done ? .secondary : .primary)
     }
 
     private var transcript: some View {

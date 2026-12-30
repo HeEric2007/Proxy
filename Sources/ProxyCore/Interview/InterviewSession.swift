@@ -28,6 +28,10 @@ public final class InterviewSession {
     public private(set) var guidance = Guidance()
     public private(set) var exchanges: [Exchange] = []
     public private(set) var covered: Set<Int> = []
+    /// The planned question the interviewer chose to ask next. Clears once it has been asked.
+    public private(set) var picked: Int?
+    /// Questions the interviewer marked as not asked, so the AI cannot check them off again by mistake.
+    @ObservationIgnored private var notAsked: Set<Int> = []
     public private(set) var isThinking = false
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
@@ -87,6 +91,8 @@ public final class InterviewSession {
         guidance = Guidance()
         exchanges = []
         covered = []
+        picked = nil
+        notAsked = []
         answeredWords = 0
         carriedOver = ""
         answerTimer = AnswerTimer()
@@ -181,6 +187,29 @@ public final class InterviewSession {
         await listener.setPaused(paused)
     }
 
+    /// Chooses the planned question to ask next, numbered from 1. Choosing it again clears the choice.
+    public func pick(_ question: Int) {
+        guard phase == .running, setup.questions.indices.contains(question - 1) else { return }
+        picked = picked == question ? nil : question
+        // Asking one again means it is no longer done.
+        if picked != nil {
+            covered.remove(question)
+            notAsked.remove(question)
+        }
+    }
+
+    /// Checks a planned question off by hand, or unchecks it.
+    public func toggleAsked(_ question: Int) {
+        guard setup.questions.indices.contains(question - 1) else { return }
+        if covered.remove(question) != nil {
+            notAsked.insert(question)
+        } else {
+            covered.insert(question)
+            notAsked.remove(question)
+            if picked == question { picked = nil }
+        }
+    }
+
     /// Asks for guidance now instead of waiting for a pause.
     public func respondNow() {
         guard phase == .running, !isThinking else { return }
@@ -216,7 +245,8 @@ public final class InterviewSession {
                 if let firstFailure, backup != nil {
                     notice = "Switched to \(current.name). \(firstFailure.reason)"
                 }
-                covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) })
+                covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) && !notAsked.contains($0) })
+                if let picked, covered.contains(picked) { self.picked = nil }
                 exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance, seconds: seconds, reply: reply))
                 save()
                 return
