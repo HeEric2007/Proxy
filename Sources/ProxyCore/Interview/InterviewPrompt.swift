@@ -60,6 +60,9 @@ public enum InterviewPrompt {
         WEAK: Up to 3 short bullets starting with "- " on vague claims, missing examples or skipped parts of \
         the question. Mention length only if the time they talked was far too long or short for that question. \
         Write none if there are none.
+        AGAIN: Only if the candidate just had another try at a question they already answered: what got better and \
+        what is still missing compared with last time, 1-2 sentences. Answering a follow-up question is not another \
+        try. Otherwise write none.
         HELP: Friendly coaching the interviewer can read out to the candidate instead of moving on, 1-2 sentences, \
         addressed to "you". Aim it at the most important problem in this answer: point them toward the fix or a \
         clearer structure and invite another try, without giving the answer away. Write none if the answer was \

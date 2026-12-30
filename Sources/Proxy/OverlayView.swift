@@ -120,6 +120,7 @@ struct OverlayView: View {
         section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
         section("Incorrect", color: .red) { bullets(shown.incorrect) }
         section("Weak or missing", color: .orange) { bullets(shown.weak) }
+        if !shown.again.isEmpty { section("Compared with last time", color: .blue) { Text(shown.again) } }
         if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
         if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
     }

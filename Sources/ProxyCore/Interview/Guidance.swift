@@ -5,6 +5,8 @@ public struct Guidance: Sendable, Equatable {
     /// An answer to something the candidate asked the interviewer.
     public var reply = ""
     public var sayNext = ""
+    /// How another try at a question compares with the one before.
+    public var again = ""
     /// Something the interviewer can read out to help the candidate improve this answer.
     public var help = ""
     public var meaning = ""
@@ -37,6 +39,7 @@ public struct Guidance: Sendable, Equatable {
         }
         self.reply = optional("REPLY")
         sayNext = section("SAY")
+        again = optional("AGAIN")
         help = optional("HELP")
         meaning = section("MEANT")
         incorrect = optional("WRONG")
@@ -45,7 +48,7 @@ public struct Guidance: Sendable, Equatable {
         covered = Set(section("COVERED").split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) })
     }
 
-    private static let tags = ["REPLY", "SAY", "MEANT", "WRONG", "WEAK", "HELP", "BETTER", "COVERED"]
+    private static let tags = ["REPLY", "SAY", "MEANT", "WRONG", "WEAK", "AGAIN", "HELP", "BETTER", "COVERED"]
 
     private static func heading(in line: String) -> (String, String)? {
         let bare = line.trimmingCharacters(in: CharacterSet(charactersIn: "*# "))
