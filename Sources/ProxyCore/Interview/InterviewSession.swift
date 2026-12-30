@@ -223,9 +223,6 @@ public final class InterviewSession {
         isThinking = true
         problem = nil
         thinking = Task {
-            await listener.flush()
-            // Settled words arrive through the main queue, so give them a moment to land.
-            try? await Task.sleep(for: .milliseconds(100))
             let words = candidateWords
             let heard = [carriedOver, transcript.takeUnsent()].filter { !$0.isEmpty }.joined(separator: "\n")
             carriedOver = ""

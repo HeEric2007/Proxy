@@ -9,6 +9,7 @@ public struct Transcript: Sendable, Equatable {
         fileprivate let startedAt: Date
         fileprivate var settled = ""
         fileprivate var changing = ""
+        /// How many words the AI has been given. Counted in words because settling can change the punctuation.
         fileprivate var sent = 0
 
         public var text: String { raw.trimmingCharacters(in: .whitespaces) }
@@ -37,10 +38,10 @@ public struct Transcript: Sendable, Equatable {
     public mutating func takeUnsent() -> String {
         var lines: [String] = []
         for index in entries.indices {
-            let raw = entries[index].raw
-            let text = raw.dropFirst(entries[index].sent).trimmingCharacters(in: .whitespaces)
-            entries[index].sent = raw.count
-            guard !text.isEmpty else { continue }
+            let words = entries[index].raw.split(separator: " ")
+            let text = words.dropFirst(entries[index].sent).joined(separator: " ")
+            entries[index].sent = words.count
+            guard text.contains(where: { $0.isLetter || $0.isNumber }) else { continue }
             lines.append("\(entries[index].speaker == .interviewer ? "Interviewer" : "Candidate"): \(text)")
         }
         return lines.joined(separator: "\n")

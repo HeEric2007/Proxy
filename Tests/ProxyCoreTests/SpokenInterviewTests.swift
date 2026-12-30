@@ -28,11 +28,6 @@ private actor SpokenCall: CallListening {
         }
     }
 
-    func flush() async {
-        try? await interviewer.flush()
-        try? await candidate.flush()
-    }
-
     func setPaused(_ paused: Bool) {}
 
     func stop() async {

@@ -31,7 +31,6 @@ actor DemoListener: CallListening {
         }
     }
 
-    func flush() {}
     func setPaused(_ paused: Bool) {}
     func stop() { script?.cancel() }
 }

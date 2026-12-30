@@ -13,24 +13,21 @@ import Testing
     #expect(!question.contains("depreciation"))
 }
 
-@Test(.timeLimit(.minutes(1)), arguments: [
-    ("A fever, a slow heart rate,", "and fast breathing.", "breath"),
-    ("I worked there for three years.", "It was great.", "great"),
-])
-func keepsShortPhrasesAfterAPause(first: String, second: String, word: String) async throws {
+@Test(.timeLimit(.minutes(1))) func keepsEveryWordAcrossPauses() async throws {
+    let phrases = ["Think about their temperature and have a go.", "And fast breathing.", "I would tell the doctor right away."]
     let updates = Updates()
     let transcriber = LiveTranscriber()
     try await transcriber.start { updates.add($0) }
-    for (index, text) in [first, second].enumerated() {
-        if index > 0 { try await Task.sleep(for: .seconds(1.5)) }
-        for chunk in try spokenAudio(text, voice: "Samantha") {
+    for phrase in phrases {
+        for chunk in try spokenAudio(phrase, voice: "Samantha") {
             transcriber.append(chunk)
             try await Task.sleep(for: .seconds(Double(chunk.frameLength) / chunk.format.sampleRate))
         }
+        try await Task.sleep(for: .seconds(1.8))
     }
-    try await Task.sleep(for: .seconds(2))
     await transcriber.stop()
-    #expect(updates.final.lowercased().components(separatedBy: word).count == 2, "Heard once: \(updates.final)")
+    func words(_ text: String) -> [String] { text.lowercased().split { !$0.isLetter }.map(String.init) }
+    #expect(words(updates.final) == words(phrases.joined(separator: " ")))
 }
 
 /// Feeds spoken text to a transcriber in small pieces, like live audio.

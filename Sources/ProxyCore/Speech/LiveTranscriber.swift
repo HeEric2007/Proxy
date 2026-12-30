@@ -42,8 +42,6 @@ public final class LiveTranscriber: @unchecked Sendable {
     private var silenceTimer: DispatchSourceTimer?
     private var voice = VoiceDetector()
     private var onVoice: (@Sendable (Date) -> Void)?
-    /// When speech last heard has not been settled yet, in seconds since the start.
-    private var unsettledSpeechEnd: Double?
 
     /// `vocabulary` holds names and jargon the model should expect to hear.
     public init(locale: Locale = Locale(identifier: "en-US"), vocabulary: [String] = []) {
@@ -79,24 +77,13 @@ public final class LiveTranscriber: @unchecked Sendable {
         let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let startedAt = Date.now
         results = Task { [weak self] in
-            var unsettled: (update: Update, start: Double)?
             for try await result in transcriber.results {
                 guard let self else { return }
                 let firstWord = result.text.runs.lazy.compactMap(\.audioTimeRange).first?.start ?? result.range.start
                 let start = queue.sync { self.voice.speechStart(after: firstWord.seconds) }
-                var update = Update(
-                    text: Self.tidy(String(result.text.characters)), isFinal: result.isFinal,
-                    spokenAt: startedAt.addingTimeInterval(start))
-                if !result.isFinal {
-                    unsettled = (update, start)
-                } else if let heard = unsettled, result.range.end.seconds > heard.start {
-                    // The model often settles a short phrase after a pause as nothing at all. Keep what it heard.
-                    if !update.text.contains(where: \.isLetter) && !update.text.contains(where: \.isNumber) {
-                        update = Update(text: heard.update.text, isFinal: true, spokenAt: heard.update.spokenAt)
-                    }
-                    unsettled = nil
-                }
-                onUpdate(update)
+                onUpdate(Update(
+                    text: String(result.text.characters), isFinal: result.isFinal,
+                    spokenAt: startedAt.addingTimeInterval(start)))
             }
         }
         try await analyzer.start(inputSequence: stream)
@@ -108,7 +95,6 @@ public final class LiveTranscriber: @unchecked Sendable {
             self.onVoice = onVoice
             secondsFed = 0
             voice = VoiceDetector()
-            unsettledSpeechEnd = nil
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now() + 0.2, repeating: 0.2)
             timer.setEventHandler { [weak self] in self?.fillSilence() }
@@ -132,19 +118,8 @@ public final class LiveTranscriber: @unchecked Sendable {
         let isVoice = voice.hear(level: VoiceDetector.level(of: buffer), at: secondsFed, lasting: length)
         input.yield(AnalyzerInput(buffer: buffer))
         secondsFed += length
-        if isVoice {
-            unsettledSpeechEnd = secondsFed
-            onVoice?(startedAt.addingTimeInterval(secondsFed))
-        } else if let end = unsettledSpeechEnd, secondsFed - end >= VoiceDetector.gap {
-            // Left alone, the model can hold back the end of a sentence for several seconds.
-            unsettledSpeechEnd = nil
-            Task { try? await flush() }
-        }
-    }
-
-    /// Settling text early can leave stray punctuation in front of the next sentence.
-    static func tidy(_ text: String) -> String {
-        String(text.drop { $0.isWhitespace || "-.,…".contains($0) })
+        if isVoice { onVoice?(startedAt.addingTimeInterval(secondsFed)) }
+        // Do not ask the model to settle its text early. That garbles or drops whatever is said next.
     }
 
     /// Audio can stop arriving when nobody is talking. Adding silence keeps the audio in step with real time and
@@ -159,11 +134,6 @@ public final class LiveTranscriber: @unchecked Sendable {
             if let data = buffer.mData { memset(data, 0, Int(buffer.mDataByteSize)) }
         }
         feed(silence)
-    }
-
-    /// Commits words still marked as changeable, for when the speaker has clearly stopped.
-    public func flush() async throws {
-        try await queue.sync { analyzer }?.finalize(through: nil)
     }
 
     public func stop() async {

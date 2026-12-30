@@ -10,8 +10,6 @@ public enum CallEvent: Sendable {
 /// Reports what each side of the call says.
 public protocol CallListening: Sendable {
     func start(vocabulary: [String], onEvent: @escaping @Sendable (CallEvent) -> Void) async throws
-    /// Settles words that are still changing.
-    func flush() async
     /// While paused, sound is thrown away before it is transcribed.
     func setPaused(_ paused: Bool) async
     func stop() async
@@ -44,10 +42,6 @@ public actor CallListener: CallListening {
             await stop()
             throw error
         }
-    }
-
-    public func flush() async {
-        for transcriber in transcribers { try? await transcriber.flush() }
     }
 
     public func setPaused(_ paused: Bool) {

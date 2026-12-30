@@ -5,7 +5,6 @@ import Testing
 private actor FakeListener: CallListening {
     private var report: (@Sendable (CallEvent) -> Void)?
     func start(vocabulary: [String], onEvent: @escaping @Sendable (CallEvent) -> Void) { report = onEvent }
-    func flush() {}
     private(set) var isPaused = false
     func setPaused(_ paused: Bool) { isPaused = paused }
     func stop() { report = nil }
