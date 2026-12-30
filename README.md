@@ -44,6 +44,8 @@ appears in screen shares.
    the pause button stops listening during small talk.
 5. **Move on**, **Easier** and **Harder** change what to say next. Click one of your questions to ask it next, or its
    circle to check it off yourself. The **AA** button shows only what to say, in larger text.
+6. If Proxy mishears something, type the right words in the box at the bottom and it redoes the feedback. You can ask
+   it questions there too, like "what does that mean?"
 
 ## Privacy
 
