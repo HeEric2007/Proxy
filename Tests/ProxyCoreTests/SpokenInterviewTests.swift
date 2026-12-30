@@ -33,6 +33,8 @@ private actor SpokenCall: CallListening {
         try? await candidate.flush()
     }
 
+    func setPaused(_ paused: Bool) {}
+
     func stop() async {
         playback?.cancel()
         await interviewer.stop()

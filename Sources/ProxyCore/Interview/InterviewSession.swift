@@ -21,6 +21,7 @@ public final class InterviewSession {
     public private(set) var exchanges: [Exchange] = []
     public private(set) var covered: Set<Int> = []
     public private(set) var isThinking = false
+    public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
     public private(set) var problem: String?
 
@@ -61,6 +62,7 @@ public final class InterviewSession {
         carriedOver = ""
         detector.reset()
         hasHeardCandidate = false
+        isPaused = false
         problem = nil
         saveProblem = nil
         startedAt = .now
@@ -100,6 +102,13 @@ public final class InterviewSession {
         save()
         provider = nil
         phase = .idle
+    }
+
+    /// Stops listening during small talk or breaks. Answer now still works.
+    public func setPaused(_ paused: Bool) async {
+        guard phase == .running, paused != isPaused else { return }
+        isPaused = paused
+        await listener.setPaused(paused)
     }
 
     /// Asks for guidance now instead of waiting for a pause.
@@ -175,7 +184,7 @@ public final class InterviewSession {
     private func checkForFinishedAnswer() {
         let now = Date()
         detector.heard(unansweredWords: candidateWords - answeredWords, at: now)
-        if !isThinking, detector.isFinished(at: now) { respondNow() }
+        if !isThinking, !isPaused, detector.isFinished(at: now) { respondNow() }
     }
 
     private var candidateWords: Int {

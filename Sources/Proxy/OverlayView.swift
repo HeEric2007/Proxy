@@ -31,7 +31,11 @@ struct OverlayView: View {
                     .foregroundStyle(.orange)
             }
             if let problem = session.saveProblem { Text(problem).font(.callout).foregroundStyle(.orange) }
-            if !session.hasHeardCandidate { listeningHint }
+            if session.isPaused {
+                Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill")
+            } else if !session.hasHeardCandidate {
+                listeningHint
+            }
             if !session.guidance.sayNext.isEmpty { guidance }
             if !session.setup.questions.isEmpty { questions }
             transcript
@@ -122,8 +126,16 @@ struct OverlayView: View {
             .buttonStyle(CallButtonStyle())
             .disabled(session.isThinking)
             .help("Get advice without waiting for a pause (\(HotKey.label))")
-            Text(HotKey.label).font(.caption).foregroundStyle(.secondary)
-            Spacer()
+            ViewThatFits {
+                Text(HotKey.label).font(.caption).foregroundStyle(.secondary).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+            Spacer(minLength: 0)
+            Button(session.isPaused ? "Resume" : "Pause", systemImage: session.isPaused ? "play.fill" : "pause.fill") {
+                Task { await session.setPaused(!session.isPaused) }
+            }
+            .labelStyle(.iconOnly)
+            .help(session.isPaused ? "Start listening again" : "Stop listening for a while")
             Button("End interview") { Task { await model.stop() } }
         }
         .padding(12)

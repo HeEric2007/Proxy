@@ -6,6 +6,8 @@ private actor FakeListener: CallListening {
     private var report: (@Sendable (CallEvent) -> Void)?
     func start(vocabulary: [String], onEvent: @escaping @Sendable (CallEvent) -> Void) { report = onEvent }
     func flush() {}
+    private(set) var isPaused = false
+    func setPaused(_ paused: Bool) { isPaused = paused }
     func stop() { report = nil }
     func say(_ text: String, as speaker: Speaker) { report?(.words(speaker, .init(text: text, isFinal: true))) }
 }
@@ -82,5 +84,20 @@ private actor FlakyAI: AIProvider {
     await session.start(setup: InterviewSetup(), provider: ai)
     #expect(session.phase == .running)
     #expect(session.exchanges.isEmpty && session.transcript.entries.isEmpty)
+    await session.stop()
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func staysQuietWhilePaused() async throws {
+    let listener = FakeListener(), ai = FakeAI()
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 0.3, minimumWords: 3))
+    await session.start(setup: InterviewSetup(), provider: ai)
+    await session.setPaused(true)
+    #expect(await listener.isPaused)
+    await listener.say("Words that were already on their way.", as: .candidate)
+    try await Task.sleep(for: .seconds(1))
+    #expect(await ai.messages.isEmpty)
+    await session.setPaused(false)
+    try await Task.sleep(for: .seconds(1))
+    #expect(await ai.messages.count == 1)
     await session.stop()
 }
