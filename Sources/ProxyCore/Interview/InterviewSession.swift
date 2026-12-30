@@ -226,7 +226,11 @@ public final class InterviewSession {
             let words = candidateWords
             let heard = [carriedOver, transcript.takeUnsent()].filter { !$0.isEmpty }.joined(separator: "\n")
             carriedOver = ""
-            await ask(about: heard, lasting: answerTimer.take())
+            if heard.isEmpty {
+                await suggest("Nothing new has been said. Suggest something else the interviewer could say now.")
+            } else {
+                await ask(about: heard, lasting: answerTimer.take())
+            }
             answeredWords = words
             detector.reset()
             isThinking = false
@@ -234,9 +238,8 @@ public final class InterviewSession {
     }
 
     private func ask(about heard: String, lasting seconds: TimeInterval) async {
-        var message = heard.isEmpty
-            ? "Nothing new has been said. Suggest what the interviewer should say now." : heard
-        if !heard.isEmpty && seconds >= 1 { message += "\n(The candidate talked for \(Int(seconds)) seconds.)" }
+        var message = heard
+        if seconds >= 1 { message += "\n(The candidate talked for \(Int(seconds)) seconds.)" }
         if changedByHand { message += "\n(\(askedSoFar))" }
         guard let reply = await converse(message, show: { self.guidance = Guidance(reply: $0) }) else {
             if !Task.isCancelled {
@@ -273,18 +276,22 @@ public final class InterviewSession {
         isThinking = true
         problem = nil
         picked = nil
-        let before = guidance
         thinking = Task {
-            let message = "\(steer.request) \(askedSoFar) Reply with only the SAY and TERMS lines."
-            let reply = await converse(message) { reply in
-                let new = Guidance(reply: reply)
-                guard !new.sayNext.isEmpty else { return }
-                (self.guidance.sayNext, self.guidance.terms) = (new.sayNext, new.terms)
-            }
-            if reply == nil { guidance = before }
-            if let last = exchanges.indices.last { exchanges[last].guidance = guidance }
+            await suggest(steer.request)
             isThinking = false
         }
+    }
+
+    /// Replaces what to say next and leaves the rest of the advice alone.
+    private func suggest(_ request: String) async {
+        let before = guidance
+        let reply = await converse("\(request) \(askedSoFar) Reply with only the SAY and TERMS lines.") { reply in
+            let new = Guidance(reply: reply)
+            guard !new.sayNext.isEmpty else { return }
+            (self.guidance.sayNext, self.guidance.terms) = (new.sayNext, new.terms)
+        }
+        if reply == nil { guidance = before }
+        if let last = exchanges.indices.last { exchanges[last].guidance = guidance }
     }
 
     private var askedSoFar: String {
