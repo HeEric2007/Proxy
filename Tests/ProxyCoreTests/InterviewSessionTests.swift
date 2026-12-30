@@ -135,3 +135,19 @@ private actor FlakyAI: AIProvider {
     #expect(await ai.messages.count == 1)
     await session.stop()
 }
+
+@MainActor @Test(.timeLimit(.minutes(1))) func summaryUsesTheBackupAndJoinsTheReport() async throws {
+    let listener = FakeListener()
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(role: "Analyst"), provider: FakeAI())
+    try await answer("It is a blended rate.", in: session, from: listener)
+    await session.stop()
+
+    await session.writeSummary(using: [FlakyAI([.fails])])
+    #expect(session.summary == .failed("Offline."))
+    let helper = FlakyAI([.works])
+    await session.writeSummary(using: [FlakyAI([.fails]), helper])
+    #expect(session.summary == .ready("SAY: Go on."))
+    #expect(session.report.contains("## Overall\n\nSAY: Go on."))
+    #expect(await helper.messages.first?.contains("Candidate: It is a blended rate.") == true)
+}

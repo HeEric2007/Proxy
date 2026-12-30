@@ -33,6 +33,12 @@ public final class InterviewSession {
     /// Says so when the backup AI has taken over.
     public private(set) var notice: String?
 
+    public enum SummaryState: Equatable {
+        case none, writing, ready(String), failed(String)
+    }
+
+    /// The overview written after the interview ends.
+    public private(set) var summary = SummaryState.none
     /// Set if the automatic copy could not be written.
     public private(set) var saveProblem: String?
 
@@ -79,6 +85,7 @@ public final class InterviewSession {
         isPaused = false
         problem = nil
         saveProblem = nil
+        summary = .none
         startedAt = .now
         lastSaved = ""
         do {
@@ -118,6 +125,30 @@ public final class InterviewSession {
         provider = nil
         backup = nil
         phase = .idle
+    }
+
+    /// Writes the overview of the interview that just ended and adds it to the report.
+    public func writeSummary(using providers: [any AIProvider]) async {
+        guard phase == .idle, summary != .writing, exchanges.contains(where: { !$0.transcript.isEmpty }) else { return }
+        summary = .writing
+        let interview = startedAt
+        let result: SummaryState
+        do {
+            let text = try await oneAnswer(
+                to: SummaryWriter.message(for: exchanges), systemPrompt: SummaryWriter.systemPrompt(role: setup.role),
+                from: providers)
+            result = .ready(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        } catch {
+            result = .failed(error.localizedDescription)
+        }
+        // Another interview may have started in the meantime.
+        guard interview == startedAt else { return }
+        summary = result
+        save()
+    }
+
+    private var summaryText: String {
+        if case .ready(let text) = summary { text } else { "" }
     }
 
     private func startProvider() async throws {
@@ -220,13 +251,14 @@ public final class InterviewSession {
 
     /// The feedback to give the candidate.
     public var report: String {
-        FeedbackReport.markdown(role: setup.role, date: startedAt, exchanges: exchanges)
+        FeedbackReport.markdown(role: setup.role, date: startedAt, exchanges: exchanges, summary: summaryText)
     }
 
     private func save() {
         guard let archive, !transcript.entries.isEmpty else { return }
         let text = FeedbackReport.markdown(
-            role: setup.role, date: startedAt, exchanges: exchanges, fullTranscript: transcript)
+            role: setup.role, date: startedAt, exchanges: exchanges, summary: summaryText,
+            fullTranscript: transcript)
         guard text != lastSaved else { return }
         do {
             try archive.save(text, as: InterviewArchive.fileName(role: setup.role, date: startedAt))

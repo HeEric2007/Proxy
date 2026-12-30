@@ -8,7 +8,7 @@ struct SetupView: View {
         VStack(spacing: 0) {
             Form {
                 if !model.session.exchanges.isEmpty && model.session.phase == .idle {
-                    Section("Last interview") { ReportRow(session: model.session) }
+                    Section("Last interview") { ReportRow(model: model) }
                 }
                 if hasSavedInterviews {
                     LabeledContent("Interviews are saved on this Mac automatically") {

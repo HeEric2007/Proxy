@@ -154,5 +154,8 @@ final class AppModel {
         // The feedback report is waiting in the setup window.
         NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        await writeSummary()
     }
+
+    func writeSummary() async { await session.writeSummary(using: providers) }
 }

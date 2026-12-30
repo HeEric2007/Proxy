@@ -4,13 +4,14 @@ import Foundation
 public enum FeedbackReport {
     public static func markdown(
         role: String, date: Date = .now, exchanges: [InterviewSession.Exchange],
-        fullTranscript: Transcript? = nil
+        summary: String = "", fullTranscript: Transcript? = nil
     ) -> String {
         var parts = ["# Mock interview feedback"]
         let day = date.formatted(date: .long, time: .omitted)
         parts.append(role.isEmpty ? day : "\(role), \(day)")
         parts.append("This feedback was written by AI from a live transcript. Check anything important, "
             + "since words may have been misheard.")
+        if !summary.isEmpty { parts.append("## Overall\n\n\(summary)") }
         for (number, exchange) in exchanges.filter({ !$0.transcript.isEmpty }).enumerated() {
             parts.append("## Answer \(number + 1)")
             parts.append(exchange.transcript.split(separator: "\n").map { "> \($0)" }.joined(separator: "\n>\n"))
