@@ -118,8 +118,7 @@ struct OverlayView: View {
             Button { session.respondNow() } label: {
                 Label(session.isThinking ? "Answering…" : "Answer now", systemImage: "sparkles")
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
+            .buttonStyle(CallButtonStyle())
             .disabled(session.isThinking)
             .help("Get advice without waiting for a pause (\(HotKey.label))")
             Text(HotKey.label).font(.caption).foregroundStyle(.secondary)
@@ -159,5 +158,20 @@ struct OverlayView: View {
             .replacingOccurrences(of: " (sure)", with: "")
             .replacingOccurrences(of: "(check this)", with: "**Double-check this.**")
         return (try? AttributedString(markdown: text)) ?? AttributedString(text)
+    }
+}
+
+/// Stays coloured while the call app is in front. The system style turns grey whenever Proxy is not the active app.
+private struct CallButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .fontWeight(.semibold)
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(Color.blue.opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45), in: .capsule)
+            .contentShape(.capsule)
     }
 }
