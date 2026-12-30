@@ -259,6 +259,7 @@ private actor FlakyAI: AIProvider {
     let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
     await session.start(setup: InterviewSetup(), provider: ai)
     try await answer("A fast hard rate.", in: session, from: listener)
+    #expect(!session.isOnNewAnswer)
     #expect(await session.tell("They said heart rate."))
     #expect(await ai.messages.last?.contains("\"They said heart rate.\"") == true)
     #expect(session.exchanges.count == 1)

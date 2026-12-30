@@ -15,7 +15,7 @@ struct OverlayView: View {
     private var session: InterviewSession { model.session }
     private var shown: Guidance { lookingBackAt.map { session.exchanges[$0].guidance } ?? session.guidance }
     /// Counts the reply still arriving as an answer too.
-    private var answerCount: Int { session.exchanges.count + (session.isThinking && !session.guidance.sayNext.isEmpty ? 1 : 0) }
+    private var answerCount: Int { session.exchanges.count + (session.isOnNewAnswer && !session.guidance.sayNext.isEmpty ? 1 : 0) }
     private var isArriving: Bool { lookingBackAt == nil && session.isThinking }
 
     var body: some View {

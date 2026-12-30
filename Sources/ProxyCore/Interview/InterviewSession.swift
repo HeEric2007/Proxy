@@ -39,6 +39,8 @@ public final class InterviewSession {
     /// The AI needs telling when it was wrong about which questions were asked.
     @ObservationIgnored private var changedByHand = false
     public private(set) var isThinking = false
+    /// True while advice on a new answer is on its way, rather than a change to earlier advice.
+    public private(set) var isOnNewAnswer = false
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
     /// How long the current answer has gone on, in whole seconds.
@@ -231,7 +233,9 @@ public final class InterviewSession {
             if heard.isEmpty {
                 await suggest("Nothing new has been said. Suggest something else the interviewer could say now.")
             } else {
+                isOnNewAnswer = true
                 await ask(about: heard, lasting: answerTimer.take())
+                isOnNewAnswer = false
             }
             answeredWords = words
             detector.reset()
