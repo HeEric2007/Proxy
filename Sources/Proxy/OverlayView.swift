@@ -30,6 +30,7 @@ struct OverlayView: View {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
+            if let problem = session.saveProblem { Text(problem).font(.callout).foregroundStyle(.orange) }
             if !session.hasHeardCandidate { listeningHint }
             if !session.guidance.sayNext.isEmpty { guidance }
             if !session.setup.questions.isEmpty { questions }

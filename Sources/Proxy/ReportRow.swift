@@ -10,8 +10,7 @@ struct ReportRow: View {
     var body: some View {
         LabeledContent("Feedback on \(session.exchanges.count) answers") {
             Button("Save report…") {
-                report = ReportFile(text: FeedbackReport.markdown(
-                    role: session.setup.role, exchanges: session.exchanges))
+                report = ReportFile(text: session.report)
             }
         }
         .fileExporter(

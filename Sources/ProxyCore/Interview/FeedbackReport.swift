@@ -3,7 +3,8 @@ import Foundation
 /// Collects every critique from the session into a document for the candidate.
 public enum FeedbackReport {
     public static func markdown(
-        role: String, date: Date = .now, exchanges: [InterviewSession.Exchange]
+        role: String, date: Date = .now, exchanges: [InterviewSession.Exchange],
+        fullTranscript: Transcript? = nil
     ) -> String {
         var parts = ["# Mock interview feedback"]
         let day = date.formatted(date: .long, time: .omitted)
@@ -18,6 +19,10 @@ public enum FeedbackReport {
                             ("A stronger answer", guidance.better)]
             for (title, text) in sections where !text.isEmpty { parts.append("### \(title)\n\n\(text)") }
             if guidance.incorrect.isEmpty && guidance.weak.isEmpty { parts.append("No problems found.") }
+        }
+        if let entries = fullTranscript?.entries, !entries.isEmpty {
+            parts.append("## Full transcript")
+            parts += entries.map { "**\($0.speaker == .interviewer ? "Interviewer" : "Candidate"):** \($0.text)" }
         }
         return parts.joined(separator: "\n\n") + "\n"
     }

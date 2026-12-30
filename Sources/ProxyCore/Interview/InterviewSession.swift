@@ -24,7 +24,13 @@ public final class InterviewSession {
     public private(set) var hasHeardCandidate = false
     public private(set) var problem: String?
 
+    /// Set if the automatic copy could not be written.
+    public private(set) var saveProblem: String?
+
     @ObservationIgnored private let listener: any CallListening
+    @ObservationIgnored private let archive: InterviewArchive?
+    @ObservationIgnored private var startedAt = Date.now
+    @ObservationIgnored private var lastSaved = ""
     @ObservationIgnored private var provider: (any AIProvider)?
     @ObservationIgnored private var detector: TurnDetector
     @ObservationIgnored private var answeredWords = 0
@@ -33,7 +39,11 @@ public final class InterviewSession {
     @ObservationIgnored private var clock: Task<Void, Never>?
     @ObservationIgnored private var thinking: Task<Void, Never>?
 
-    public init(listener: any CallListening = CallListener(), detector: TurnDetector = TurnDetector()) {
+    public init(
+        listener: any CallListening = CallListener(), detector: TurnDetector = TurnDetector(),
+        archive: InterviewArchive? = nil
+    ) {
+        self.archive = archive
         self.listener = listener
         self.detector = detector
     }
@@ -52,6 +62,9 @@ public final class InterviewSession {
         detector.reset()
         hasHeardCandidate = false
         problem = nil
+        saveProblem = nil
+        startedAt = .now
+        lastSaved = ""
         do {
             try await provider.start(systemPrompt: InterviewPrompt.system(for: setup))
             try await listener.start(vocabulary: Vocabulary.terms(in: setup)) { [weak self] event in
@@ -66,9 +79,12 @@ public final class InterviewSession {
         }
         phase = .running
         clock = Task { [weak self] in
+            var ticks = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(200))
                 self?.checkForFinishedAnswer()
+                ticks += 1
+                if ticks.isMultiple(of: 50) { self?.save() }
             }
         }
     }
@@ -81,6 +97,7 @@ public final class InterviewSession {
         await listener.stop()
         await provider?.stop()
         await thinking?.value
+        save()
         provider = nil
         phase = .idle
     }
@@ -116,10 +133,30 @@ public final class InterviewSession {
             guard !Task.isCancelled else { return }
             covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) })
             exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance))
+            save()
         } catch {
             guard !Task.isCancelled else { return }
             problem = error.localizedDescription
             carriedOver = heard
+        }
+    }
+
+    /// The feedback to give the candidate.
+    public var report: String {
+        FeedbackReport.markdown(role: setup.role, date: startedAt, exchanges: exchanges)
+    }
+
+    private func save() {
+        guard let archive, !transcript.entries.isEmpty else { return }
+        let text = FeedbackReport.markdown(
+            role: setup.role, date: startedAt, exchanges: exchanges, fullTranscript: transcript)
+        guard text != lastSaved else { return }
+        do {
+            try archive.save(text, as: InterviewArchive.fileName(role: setup.role, date: startedAt))
+            lastSaved = text
+            saveProblem = nil
+        } catch {
+            saveProblem = "This interview is not being saved automatically. \(error.localizedDescription)"
         }
     }
 

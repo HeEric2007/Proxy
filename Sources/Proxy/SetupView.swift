@@ -13,6 +13,11 @@ struct SetupView: View {
                 if !model.session.exchanges.isEmpty && model.session.phase == .idle {
                     Section("Last interview") { ReportRow(session: model.session) }
                 }
+                if hasSavedInterviews {
+                    LabeledContent("Interviews are saved on this Mac automatically") {
+                        Button("Show in Finder") { NSWorkspace.shared.open(InterviewArchive().folder) }
+                    }
+                }
                 Section("Interview") {
                     TextField("Role", text: $model.role, prompt: Text("e.g. Investment banking analyst"))
                     LabeledContent("Job listing") {
@@ -64,6 +69,10 @@ struct SetupView: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pdf]) { result in
             if case .success(let url) = result { model.importListing(from: url) }
         }
+    }
+
+    private var hasSavedInterviews: Bool {
+        model.session.phase == .idle && FileManager.default.fileExists(atPath: InterviewArchive().folder.path)
     }
 
     private var footer: some View {

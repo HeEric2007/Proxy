@@ -25,8 +25,11 @@ private actor FakeAI: AIProvider {
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func respondsOnceWhenAnAnswerEnds() async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let archive = InterviewArchive(folder: folder)
     let listener = FakeListener(), ai = FakeAI()
-    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 0.4, minimumWords: 3))
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 0.4, minimumWords: 3), archive: archive)
     await session.start(setup: InterviewSetup(questions: ["What is WACC?"]), provider: ai)
     await listener.say("What is WACC?", as: .interviewer)
     try await Task.sleep(for: .seconds(1))
@@ -38,6 +41,8 @@ private actor FakeAI: AIProvider {
     #expect(session.guidance.sayNext == "Why?")
     #expect(session.covered == [1])
     #expect(session.exchanges.count == 1)
+    let saved = try #require(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+    #expect(try String(contentsOf: saved, encoding: .utf8).contains("**Candidate:** It is a blended rate."))
     await session.stop()
     #expect(session.phase == .idle)
 }

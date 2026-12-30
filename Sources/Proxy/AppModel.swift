@@ -52,9 +52,10 @@ final class AppModel {
     var importProblem: String?
 
     #if DEBUG
-    let session = DemoListener.isRequested ? InterviewSession(listener: DemoListener()) : InterviewSession()
+    let session = DemoListener.isRequested ? InterviewSession(listener: DemoListener())
+        : InterviewSession(archive: InterviewArchive())
     #else
-    let session = InterviewSession()
+    let session = InterviewSession(archive: InterviewArchive())
     #endif
 
     @ObservationIgnored private let defaults = UserDefaults.standard
