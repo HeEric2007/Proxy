@@ -1,8 +1,8 @@
 # Proxy
 
-[![Proxy giving live feedback on an interview answer](docs/demo.webp)](docs/demo.mp4)
+[![Proxy giving live feedback on an interview answer](docs/demo.webp)](https://github.com/HeEric2007/Proxy/raw/main/docs/demo.mp4)
 
-**[Watch the 43-second demo with sound](docs/demo.mp4)**. The app and the AI's replies are real, sped up. The call is
+**[Download the 43-second demo with sound](https://github.com/HeEric2007/Proxy/raw/main/docs/demo.mp4)**. The app and the AI's replies are real, sped up. The call is
 scripted.
 
 A Mac overlay that helps you run a mock interview in a field you don't know. It listens to the call and, after
