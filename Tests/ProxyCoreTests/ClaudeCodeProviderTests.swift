@@ -17,6 +17,56 @@ import Testing
     #expect(kept == ["HOME": "/h"])
 }
 
+/// Runs a stand-in for Claude Code so failures can be tested without the real one.
+private func withFakeClaude(
+    login: String = #"{"loggedIn":true,"authMethod":"claude.ai"}"#, session: String = "cat > /dev/null",
+    _ body: (ClaudeCodeProvider) async throws -> Void
+) async throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: "fake-claude-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: file) }
+    let script = "#!/bin/bash\nif [ \"$1\" = auth ]; then echo '\(login)'; exit; fi\n\(session)\n"
+    try script.write(to: file, atomically: true, encoding: .utf8)
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+    let provider = ClaudeCodeProvider(executable: file)
+    try await body(provider)
+    await provider.stop()
+}
+
+private func collect(_ stream: AsyncThrowingStream<String, Error>) async throws -> String {
+    var text = ""
+    for try await piece in stream { text += piece }
+    return text
+}
+
+@Test func explainsLoginProblemsBeforeTheCall() async throws {
+    await #expect(throws: ClaudeCodeProvider.Failure.notInstalled) {
+        try await ClaudeCodeProvider(executable: nil).start(systemPrompt: "")
+    }
+    try await withFakeClaude(login: #"{"loggedIn":false}"#) { provider in
+        await #expect(throws: ClaudeCodeProvider.Failure.notLoggedIn) { try await provider.start(systemPrompt: "") }
+    }
+    try await withFakeClaude(login: #"{"loggedIn":true,"authMethod":"api_key"}"#) { provider in
+        await #expect(throws: ClaudeCodeProvider.Failure.wouldBillAPIKey) { try await provider.start(systemPrompt: "") }
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) func reportsACrashInsteadOfHanging() async throws {
+    let crash = #"read line; echo '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"SAY: Hi"}}}'; exit 1"#
+    try await withFakeClaude(session: crash) { provider in
+        try await provider.start(systemPrompt: "")
+        await #expect(throws: ClaudeCodeProvider.Failure.self) { try await collect(await provider.send("Hello")) }
+        await #expect(throws: ClaudeCodeProvider.Failure.self) { try await collect(await provider.send("Again")) }
+    }
+}
+
+@Test(.timeLimit(.minutes(1))) func stopsIfTheSessionWouldBillAKey() async throws {
+    let bills = #"read line; echo '{"type":"system","subtype":"init","apiKeySource":"user"}'; sleep 5"#
+    try await withFakeClaude(session: bills) { provider in
+        try await provider.start(systemPrompt: "")
+        await #expect(throws: ClaudeCodeProvider.Failure.wouldBillAPIKey) { try await collect(await provider.send("Hello")) }
+    }
+}
+
 /// Uses the real Claude login, so it only runs when asked: PROXY_LIVE=1 scripts/test.sh --filter livePlan
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PROXY_LIVE"] == "1"), .timeLimit(.minutes(1)))
 func livePlanAnswersTwoTurns() async throws {
