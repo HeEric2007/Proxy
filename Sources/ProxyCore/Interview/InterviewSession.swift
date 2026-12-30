@@ -11,7 +11,7 @@ public final class InterviewSession {
     public struct Exchange: Identifiable, Sendable, Equatable {
         public let id: Int
         public let transcript: String
-        public let guidance: Guidance
+        public internal(set) var guidance: Guidance
         /// How long the candidate talked.
         public var seconds: TimeInterval = 0
         /// The AI's words before they were split into sections.
@@ -32,6 +32,8 @@ public final class InterviewSession {
     public private(set) var picked: Int?
     /// Questions the interviewer marked as not asked, so the AI cannot check them off again by mistake.
     @ObservationIgnored private var notAsked: Set<Int> = []
+    /// The AI needs telling when it was wrong about which questions were asked.
+    @ObservationIgnored private var changedByHand = false
     public private(set) var isThinking = false
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
@@ -93,6 +95,7 @@ public final class InterviewSession {
         covered = []
         picked = nil
         notAsked = []
+        changedByHand = false
         answeredWords = 0
         carriedOver = ""
         answerTimer = AnswerTimer()
@@ -201,6 +204,7 @@ public final class InterviewSession {
     /// Checks a planned question off by hand, or unchecks it.
     public func toggleAsked(_ question: Int) {
         guard setup.questions.indices.contains(question - 1) else { return }
+        changedByHand = true
         if covered.remove(question) != nil {
             notAsked.insert(question)
         } else {
@@ -229,29 +233,80 @@ public final class InterviewSession {
         }
     }
 
-    /// Tries once more after a failure, with the backup AI if there is one.
     private func ask(about heard: String, lasting seconds: TimeInterval) async {
         var message = heard.isEmpty
             ? "Nothing new has been said. Suggest what the interviewer should say now." : heard
         if !heard.isEmpty && seconds >= 1 { message += "\n(The candidate talked for \(Int(seconds)) seconds.)" }
+        if changedByHand { message += "\n(\(askedSoFar))" }
+        guard let reply = await converse(message, show: { self.guidance = Guidance(reply: $0) }) else {
+            if !Task.isCancelled {
+                carriedOver = heard
+                answerTimer.putBack(seconds)
+            }
+            return
+        }
+        covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) && !notAsked.contains($0) })
+        if let picked, covered.contains(picked) { self.picked = nil }
+        exchanges.append(
+            Exchange(id: exchanges.count, transcript: heard, guidance: guidance, seconds: seconds, reply: reply))
+        save()
+    }
+
+    /// Ways the interviewer can change what to say next.
+    public enum Steer: String, CaseIterable, Sendable {
+        case moveOn, easier, harder
+
+        var request: String {
+            switch self {
+            case .moveOn:
+                "The interviewer wants to move on. Suggest a short transition into the next planned question not yet "
+                    + "asked, or into a new topic if none are left."
+            case .easier: "The interviewer wants an easier question on the same topic, to help the candidate along."
+            case .harder: "The interviewer wants a harder question on the same topic, to stretch the candidate."
+            }
+        }
+    }
+
+    /// Changes only what to say next. The feedback on the last answer stays.
+    public func steer(_ steer: Steer) {
+        guard phase == .running, !isThinking else { return }
+        isThinking = true
+        problem = nil
+        picked = nil
+        let before = guidance
+        thinking = Task {
+            let message = "\(steer.request) \(askedSoFar) Reply with only the SAY and TERMS lines."
+            let reply = await converse(message) { reply in
+                let new = Guidance(reply: reply)
+                guard !new.sayNext.isEmpty else { return }
+                (self.guidance.sayNext, self.guidance.terms) = (new.sayNext, new.terms)
+            }
+            if reply == nil { guidance = before }
+            if let last = exchanges.indices.last { exchanges[last].guidance = guidance }
+            isThinking = false
+        }
+    }
+
+    private var askedSoFar: String {
+        "Planned questions asked so far: \(covered.isEmpty ? "none" : covered.sorted().map(String.init).joined(separator: ", "))."
+    }
+
+    /// Sends a message, trying once more after a failure, with the backup AI if there is one. Nil if both tries fail.
+    private func converse(_ message: String, show: @escaping (String) -> Void) async -> String? {
         var firstFailure: (name: String, reason: String)?
         while let current = provider {
             do {
                 if firstFailure != nil {
                     try await current.start(systemPrompt: InterviewPrompt.system(for: setup, continuing: exchanges))
                 }
-                let reply = try await streamReply(to: message, from: current)
-                guard !Task.isCancelled else { return }
+                let reply = try await streamReply(to: message, from: current, show: show)
+                guard !Task.isCancelled else { return nil }
                 if let firstFailure, backup != nil {
                     notice = "Switched to \(current.name). \(firstFailure.reason)"
                 }
-                covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) && !notAsked.contains($0) })
-                if let picked, covered.contains(picked) { self.picked = nil }
-                exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance, seconds: seconds, reply: reply))
-                save()
-                return
+                return reply
             } catch {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled else { return nil }
                 await current.stop()
                 if let replacement = backup { (provider, backup) = (replacement, current) }
                 guard let failure = firstFailure else {
@@ -260,21 +315,22 @@ public final class InterviewSession {
                 }
                 problem = backup == nil ? error.localizedDescription
                     : "\(failure.name): \(failure.reason) \(current.name): \(error.localizedDescription)"
-                carriedOver = heard
-                answerTimer.putBack(seconds)
-                return
+                return nil
             }
         }
+        return nil
     }
 
-    private func streamReply(to message: String, from provider: any AIProvider) async throws -> String {
+    private func streamReply(
+        to message: String, from provider: any AIProvider, show: @escaping (String) -> Void
+    ) async throws -> String {
         var lastProgress = Date.now
         let work = Task {
             var reply = ""
             for try await piece in await provider.send(message) {
                 reply += piece
                 lastProgress = .now
-                guidance = Guidance(reply: reply)
+                show(reply)
             }
             try Task.checkCancellation()
             return reply

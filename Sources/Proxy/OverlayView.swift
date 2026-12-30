@@ -112,6 +112,14 @@ struct OverlayView: View {
             if pickedQuestion == nil && !shown.terms.isEmpty {
                 bullets(shown.terms).font(.callout).foregroundStyle(.secondary)
             }
+            if lookingBackAt == nil {
+                HStack {
+                    steerButton("Move on", .moveOn, help: "Go to your next question")
+                    steerButton("Easier", .easier, help: "Suggest an easier question instead")
+                    steerButton("Harder", .harder, help: "Suggest a harder question instead")
+                }
+                .padding(.top, 4)
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -126,6 +134,10 @@ struct OverlayView: View {
         if !shown.again.isEmpty { section("Compared with last time", color: .blue) { Text(shown.again) } }
         if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
         if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
+    }
+
+    private func steerButton(_ title: String, _ steer: InterviewSession.Steer, help: String) -> some View {
+        Button(title) { session.steer(steer) }.controlSize(.small).disabled(session.isThinking).help(help)
     }
 
     private var pickedQuestion: String? {

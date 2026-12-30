@@ -211,3 +211,23 @@ private actor FlakyAI: AIProvider {
     #expect(session.covered == [1, 2] && session.picked == nil)
     await session.stop()
 }
+
+@MainActor @Test(.timeLimit(.minutes(1))) func steeringChangesOnlyWhatToSayNext() async throws {
+    let listener = FakeListener(), ai = FlakyAI([.works, .works, .fails, .fails])
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(questions: ["What is WACC?"]), provider: ai)
+    try await answer("It is a blended rate.", in: session, from: listener)
+    session.toggleAsked(1)
+    session.steer(.harder)
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(session.guidance.sayNext == "Go on.")
+    #expect(session.exchanges.count == 1)
+    #expect(await ai.messages.last?.contains("harder question") == true)
+    #expect(await ai.messages.last?.contains("asked so far: 1.") == true)
+
+    // A failure leaves the last advice alone.
+    session.steer(.moveOn)
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(session.problem == "Offline." && session.guidance.sayNext == "Go on.")
+    await session.stop()
+}
