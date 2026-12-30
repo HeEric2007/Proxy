@@ -4,8 +4,14 @@ import SwiftUI
 struct OverlayView: View {
     let model: AppModel
     @State private var showsTranscript = false
+    /// The earlier answer being looked at, or nil to follow the call.
+    @State private var lookingBackAt: Int?
 
     private var session: InterviewSession { model.session }
+    private var shown: Guidance { lookingBackAt.map { session.exchanges[$0].guidance } ?? session.guidance }
+    /// Counts the reply still arriving as an answer too.
+    private var answerCount: Int { session.exchanges.count + (session.isThinking && !session.guidance.sayNext.isEmpty ? 1 : 0) }
+    private var isArriving: Bool { lookingBackAt == nil && session.isThinking }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,6 +19,7 @@ struct OverlayView: View {
             Divider()
             controls
         }
+        .ignoresSafeArea(edges: .top)
         .background(.regularMaterial)
         .textSelection(.enabled)
     }
@@ -30,7 +37,6 @@ struct OverlayView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-        .padding(.top, 14)
     }
 
     private var listeningHint: some View {
@@ -44,13 +50,39 @@ struct OverlayView: View {
     }
 
     @ViewBuilder private var guidance: some View {
-        section("Say next") {
-            Text(session.guidance.sayNext).font(.title3.weight(.medium))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(lookingBackAt == nil ? "Say next" : "Suggested then").font(.subheadline.weight(.semibold))
+                Spacer()
+                if answerCount > 1 { answerPicker }
+            }
+            .foregroundStyle(.secondary)
+            Text(shown.sayNext).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
         }
-        section("What they meant") { Text(session.guidance.meaning) }
-        section("Incorrect", color: .red) { bullets(session.guidance.incorrect) }
-        section("Weak or missing", color: .orange) { bullets(session.guidance.weak) }
-        section("Better answer", color: .green) { Text(session.guidance.better) }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.tint.opacity(0.16), in: .rect(cornerRadius: 12))
+        section("What they meant") { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
+        section("Incorrect", color: .red) { bullets(shown.incorrect) }
+        section("Weak or missing", color: .orange) { bullets(shown.weak) }
+        if !shown.better.isEmpty { section("Better answer", color: .green) { Text(shown.better) } }
+    }
+
+    private var answerPicker: some View {
+        let position = lookingBackAt ?? answerCount - 1
+        return HStack(spacing: 6) {
+            Button("Earlier answer", systemImage: "chevron.left") { lookingBackAt = position - 1 }
+                .disabled(position == 0)
+                .opacity(position == 0 ? 0.3 : 1)
+            Text("\(position + 1) of \(answerCount)").font(.caption).monospacedDigit()
+            Button("Later answer", systemImage: "chevron.right") {
+                lookingBackAt = position + 1 < answerCount - 1 ? position + 1 : nil
+            }
+            .disabled(lookingBackAt == nil)
+            .opacity(lookingBackAt == nil ? 0.3 : 1)
+        }
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
     }
 
     private var questions: some View {
@@ -92,7 +124,7 @@ struct OverlayView: View {
                 Text(HotKey.label).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("End interview", role: .destructive) { Task { await model.stop() } }
+            Button("End interview") { Task { await model.stop() } }
         }
         .padding(12)
     }
@@ -108,12 +140,24 @@ struct OverlayView: View {
 
     @ViewBuilder private func bullets(_ text: String) -> some View {
         if text.isEmpty {
-            Text(session.isThinking ? "Checking…" : "Nothing found").foregroundStyle(.secondary)
+            Text(isArriving ? "Checking…" : "Nothing found").foregroundStyle(.secondary)
         } else {
-            // Shows bold text and line breaks as the AI wrote them.
-            Text((try? AttributedString(
-                markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-                ?? AttributedString(text))
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text("•").foregroundStyle(.secondary)
+                        Text(styled(line)).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
         }
+    }
+
+    /// Shows the AI's bold text and turns its certainty note into plain words.
+    private func styled(_ line: Substring) -> AttributedString {
+        let text = line.trimmingCharacters(in: CharacterSet(charactersIn: "-• "))
+            .replacingOccurrences(of: " (sure)", with: "")
+            .replacingOccurrences(of: "(check this)", with: "**Double-check this.**")
+        return (try? AttributedString(markdown: text)) ?? AttributedString(text)
     }
 }
