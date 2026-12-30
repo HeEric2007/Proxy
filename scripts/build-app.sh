@@ -9,5 +9,7 @@ app="build/Proxy.app"
 mkdir -p "$app/Contents/MacOS"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp "$bin" "$app/Contents/MacOS/Proxy"
+# Folders on the Desktop can pick up Finder metadata, which code signing rejects.
+xattr -cr "$app"
 codesign --force --sign - "$app"
 echo "Built $app"
