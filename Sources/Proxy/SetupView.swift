@@ -49,24 +49,7 @@ struct SetupView: View {
                         }
                     }
                 }
-                Section("AI") {
-                    Picker("Connect with", selection: $model.ai) {
-                        ForEach(AIChoice.allCases) { Text($0.title).tag($0) }
-                    }
-                    Text(model.ai.explanation).font(.callout).foregroundStyle(.secondary)
-                    if model.ai == .claudeKey {
-                        SecureField("API key", text: $model.apiKey)
-                    }
-                    if model.ai != .chatGPTPlan {
-                        Picker("Model", selection: $model.model) {
-                            ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
-                        }
-                    }
-                    Toggle(isOn: $model.usesBackup) {
-                        Text("Switch to \(model.backup.title) if it stops working")
-                        Text("The interview is sent there only if that happens.")
-                    }
-                }
+                Section("AI") { AISettings(model: model) }
                 if model.session.phase == .idle {
                     Section("Sound check") { SoundCheckView(check: model.soundCheck) }
                 }

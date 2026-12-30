@@ -6,6 +6,7 @@ import ProxyCore
 enum AIChoice: String, CaseIterable, Identifiable {
     case claudePlan
     case chatGPTPlan
+    case geminiKey
     case claudeKey
 
     var id: Self { self }
@@ -13,6 +14,7 @@ enum AIChoice: String, CaseIterable, Identifiable {
         switch self {
         case .claudePlan: "Claude plan"
         case .chatGPTPlan: "ChatGPT plan"
+        case .geminiKey: "Gemini"
         case .claudeKey: "Claude API key"
         }
     }
@@ -21,6 +23,8 @@ enum AIChoice: String, CaseIterable, Identifiable {
         case .claudePlan: "Uses the Claude Code login on this Mac. Counts toward your plan's limits, with no extra charge."
         case .chatGPTPlan:
             "Uses the Codex login on this Mac and your plan's usual model. Counts toward your plan's limits, with no extra charge."
+        case .geminiKey:
+            "Uses a free key from Google AI Studio (aistudio.google.com/apikey). On the free tier, Google may use what you send to improve its products."
         case .claudeKey: "Pay as you go. The key is stored in this Mac's Keychain."
         }
     }
@@ -51,10 +55,18 @@ final class AppModel {
     var questionNotes: [String: String] { didSet { defaults.set(questionNotes, forKey: "questionNotes") } }
     private(set) var isWritingQuestions = false
     private(set) var questionProblem: String?
-    var ai: AIChoice { didSet { defaults.set(ai.rawValue, forKey: "ai") } }
+    var ai: AIChoice {
+        didSet {
+            defaults.set(ai.rawValue, forKey: "ai")
+            // An AI cannot back itself up, so the two trade places. The paid key is never a backup.
+            if backup == ai { backup = oldValue == .claudeKey || oldValue == ai ? nil : oldValue }
+        }
+    }
     var model: ModelChoice { didSet { defaults.set(model.rawValue, forKey: "model") } }
-    var usesBackup: Bool { didSet { defaults.set(usesBackup, forKey: "usesBackup") } }
-    var apiKey: String
+    /// Takes over if the main AI stops working. Nil for none.
+    var backup: AIChoice? { didSet { defaults.set(backup?.rawValue ?? "none", forKey: "backup") } }
+    /// Keys being typed, by the AI they belong to.
+    var keys: [AIChoice: String]
 
     #if DEBUG
     let session = DemoListener.isRequested ? InterviewSession(listener: DemoListener())
@@ -66,7 +78,6 @@ final class AppModel {
     let soundCheck = SoundCheck()
 
     @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private let keychain = KeychainStore()
     @ObservationIgnored private lazy var overlay = OverlayController(model: self)
     @ObservationIgnored private var hotKey: HotKey?
 
@@ -77,10 +88,12 @@ final class AppModel {
         resume = defaults.string(forKey: "resume") ?? ""
         questions = defaults.string(forKey: "questions") ?? ""
         questionNotes = defaults.dictionary(forKey: "questionNotes") as? [String: String] ?? [:]
-        ai = defaults.string(forKey: "ai").flatMap(AIChoice.init) ?? .claudePlan
+        let ai = defaults.string(forKey: "ai").flatMap(AIChoice.init) ?? .claudePlan
+        self.ai = ai
         model = defaults.string(forKey: "model").flatMap(ModelChoice.init) ?? .sonnet
-        usesBackup = defaults.object(forKey: "usesBackup") as? Bool ?? true
-        apiKey = keychain.read() ?? ""
+        backup = defaults.string(forKey: "backup").map(AIChoice.init(rawValue:))
+            ?? (ai == .chatGPTPlan ? .claudePlan : .chatGPTPlan)
+        keys = [.claudeKey: Self.keychain(for: .claudeKey).read() ?? "", .geminiKey: Self.keychain(for: .geminiKey).read() ?? ""]
     }
 
     var setup: InterviewSetup {
@@ -93,11 +106,20 @@ final class AppModel {
     }
 
     var canStart: Bool {
-        session.phase == .idle && !setup.role.isEmpty && (ai != .claudeKey || !apiKey.isEmpty)
+        session.phase == .idle && !setup.role.isEmpty && hasKeyIfNeeded(ai)
     }
 
-    /// Always a plan, so switching never costs extra.
-    var backup: AIChoice { ai == .chatGPTPlan ? .claudePlan : .chatGPTPlan }
+    private static func keychain(for choice: AIChoice) -> KeychainStore {
+        KeychainStore(account: choice == .geminiKey ? "gemini-api-key" : "anthropic-api-key")
+    }
+
+    func hasKeyIfNeeded(_ choice: AIChoice) -> Bool { keys[choice].map { !$0.isEmpty } ?? true }
+
+    private func savedKey(for choice: AIChoice) -> String {
+        let key = keys[choice] ?? ""
+        Self.keychain(for: choice).save(key)
+        return key
+    }
 
     private func provider(for choice: AIChoice) -> any AIProvider {
         switch choice {
@@ -105,19 +127,20 @@ final class AppModel {
             return ClaudeCodeProvider(model: model.rawValue)
         case .chatGPTPlan:
             return CodexProvider()
+        case .geminiKey:
+            return GeminiProvider(key: savedKey(for: choice))
         case .claudeKey:
-            keychain.save(apiKey)
-            return AnthropicAPIProvider(key: apiKey, model: model.rawValue)
+            return AnthropicAPIProvider(key: savedKey(for: choice), model: model.rawValue)
         }
     }
 
     /// The chosen AI, then the backup if it is turned on.
     private var providers: [any AIProvider] {
-        [provider(for: ai)] + (usesBackup ? [provider(for: backup)] : [])
+        [provider(for: ai)] + (backup.map { [provider(for: $0)] } ?? [])
     }
 
     var canWriteQuestions: Bool {
-        !isWritingQuestions && session.phase == .idle && (ai != .claudeKey || !apiKey.isEmpty)
+        !isWritingQuestions && session.phase == .idle && hasKeyIfNeeded(ai)
             && !(setup.role.isEmpty && jobListing.isEmpty)
     }
 
@@ -144,7 +167,7 @@ final class AppModel {
 
     func start() async {
         await soundCheck.stop()
-        await session.start(setup: setup, provider: provider(for: ai), backup: usesBackup ? provider(for: backup) : nil)
+        await session.start(setup: setup, provider: provider(for: ai), backup: backup.map(provider(for:)))
         guard session.phase == .running else { return }
         overlay.show()
         hotKey = HotKey { [weak self] in self?.session.respondNow() }
