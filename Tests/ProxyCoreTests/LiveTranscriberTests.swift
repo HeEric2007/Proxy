@@ -13,6 +13,26 @@ import Testing
     #expect(!question.contains("depreciation"))
 }
 
+@Test(.timeLimit(.minutes(1)), arguments: [
+    ("A fever, a slow heart rate,", "and fast breathing.", "breath"),
+    ("I worked there for three years.", "It was great.", "great"),
+])
+func keepsShortPhrasesAfterAPause(first: String, second: String, word: String) async throws {
+    let updates = Updates()
+    let transcriber = LiveTranscriber()
+    try await transcriber.start { updates.add($0) }
+    for (index, text) in [first, second].enumerated() {
+        if index > 0 { try await Task.sleep(for: .seconds(1.5)) }
+        for chunk in try spokenAudio(text, voice: "Samantha") {
+            transcriber.append(chunk)
+            try await Task.sleep(for: .seconds(Double(chunk.frameLength) / chunk.format.sampleRate))
+        }
+    }
+    try await Task.sleep(for: .seconds(2))
+    await transcriber.stop()
+    #expect(updates.final.lowercased().components(separatedBy: word).count == 2, "Heard once: \(updates.final)")
+}
+
 /// Feeds spoken text to a transcriber in small pieces, like live audio.
 private func transcribe(_ text: String, voice: String) async throws -> String {
     let updates = Updates()

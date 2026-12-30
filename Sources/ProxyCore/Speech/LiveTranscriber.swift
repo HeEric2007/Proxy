@@ -79,13 +79,24 @@ public final class LiveTranscriber: @unchecked Sendable {
         let (stream, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let startedAt = Date.now
         results = Task { [weak self] in
+            var unsettled: (update: Update, start: Double)?
             for try await result in transcriber.results {
                 guard let self else { return }
                 let firstWord = result.text.runs.lazy.compactMap(\.audioTimeRange).first?.start ?? result.range.start
                 let start = queue.sync { self.voice.speechStart(after: firstWord.seconds) }
-                onUpdate(Update(
+                var update = Update(
                     text: Self.tidy(String(result.text.characters)), isFinal: result.isFinal,
-                    spokenAt: startedAt.addingTimeInterval(start)))
+                    spokenAt: startedAt.addingTimeInterval(start))
+                if !result.isFinal {
+                    unsettled = (update, start)
+                } else if let heard = unsettled, result.range.end.seconds > heard.start {
+                    // The model often settles a short phrase after a pause as nothing at all. Keep what it heard.
+                    if !update.text.contains(where: \.isLetter) && !update.text.contains(where: \.isNumber) {
+                        update = Update(text: heard.update.text, isFinal: true, spokenAt: heard.update.spokenAt)
+                    }
+                    unsettled = nil
+                }
+                onUpdate(update)
             }
         }
         try await analyzer.start(inputSequence: stream)
