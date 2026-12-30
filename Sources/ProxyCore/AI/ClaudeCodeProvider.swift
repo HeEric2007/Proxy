@@ -23,6 +23,7 @@ public actor ClaudeCodeProvider: AIProvider {
         }
     }
 
+    public nonisolated let name = "Claude"
     private let model: String
     private let executable: URL?
     private var process: Process?

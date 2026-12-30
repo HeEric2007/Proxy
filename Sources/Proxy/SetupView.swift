@@ -45,6 +45,10 @@ struct SetupView: View {
                             ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
                         }
                     }
+                    Toggle(isOn: $model.usesBackup) {
+                        Text("Switch to \(model.backup.title) if it stops working")
+                        Text("The interview is sent there only if that happens.")
+                    }
                 }
             }
             .formStyle(.grouped)

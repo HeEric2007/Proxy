@@ -27,6 +27,7 @@ public actor CodexProvider: AIProvider {
 
     private typealias JSON = [String: Any]
 
+    public nonisolated let name = "ChatGPT"
     private let executable: URL?
     private var process: Process?
     private var input: FileHandle?
@@ -55,7 +56,7 @@ public actor CodexProvider: AIProvider {
         }
     }
 
-    public func send(_ message: String) async -> AsyncThrowingStream<String, Error> {
+    public func send(_ message: String) -> AsyncThrowingStream<String, Error> {
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: String.self)
         guard reply == nil else {
             continuation.finish(throwing: Failure.busy)
@@ -63,6 +64,11 @@ public actor CodexProvider: AIProvider {
         }
         reply = continuation
         pending = (message, "")
+        Task { await requestReply(to: message) }
+        return stream
+    }
+
+    private func requestReply(to message: String) async {
         do {
             if process?.isRunning != true { try await relaunch() }
             guard let thread else { throw Failure.stopped }
@@ -72,7 +78,6 @@ public actor CodexProvider: AIProvider {
         } catch {
             finish(throwing: error)
         }
-        return stream
     }
 
     public func stop() async {

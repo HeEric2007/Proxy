@@ -12,6 +12,12 @@ public final class InterviewSession {
         public let id: Int
         public let transcript: String
         public let guidance: Guidance
+        /// The AI's words before they were split into sections.
+        var reply = ""
+    }
+
+    struct NoReply: LocalizedError {
+        var errorDescription: String? { "It stopped responding. Check your internet connection." }
     }
 
     public private(set) var phase = Phase.idle
@@ -24,6 +30,8 @@ public final class InterviewSession {
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
     public private(set) var problem: String?
+    /// Says so when the backup AI has taken over.
+    public private(set) var notice: String?
 
     /// Set if the automatic copy could not be written.
     public private(set) var saveProblem: String?
@@ -33,6 +41,9 @@ public final class InterviewSession {
     @ObservationIgnored private var startedAt = Date.now
     @ObservationIgnored private var lastSaved = ""
     @ObservationIgnored private var provider: (any AIProvider)?
+    @ObservationIgnored private var backup: (any AIProvider)?
+    /// How long a reply may go silent before it counts as failed, in seconds.
+    @ObservationIgnored private let patience: TimeInterval
     @ObservationIgnored private var detector: TurnDetector
     @ObservationIgnored private var answeredWords = 0
     /// Transcript the AI never answered because of an error, sent again with the next message.
@@ -42,18 +53,21 @@ public final class InterviewSession {
 
     public init(
         listener: any CallListening = CallListener(), detector: TurnDetector = TurnDetector(),
-        archive: InterviewArchive? = nil
+        archive: InterviewArchive? = nil, patience: TimeInterval = 25
     ) {
+        self.patience = patience
         self.archive = archive
         self.listener = listener
         self.detector = detector
     }
 
-    public func start(setup: InterviewSetup, provider: any AIProvider) async {
+    public func start(setup: InterviewSetup, provider: any AIProvider, backup: (any AIProvider)? = nil) async {
         guard phase == .idle else { return }
         phase = .starting
         self.setup = setup
         self.provider = provider
+        self.backup = backup
+        notice = nil
         transcript = Transcript()
         guidance = Guidance()
         exchanges = []
@@ -68,14 +82,15 @@ public final class InterviewSession {
         startedAt = .now
         lastSaved = ""
         do {
-            try await provider.start(systemPrompt: InterviewPrompt.system(for: setup))
+            try await startProvider()
             try await listener.start(vocabulary: Vocabulary.terms(in: setup)) { [weak self] event in
                 Task { @MainActor in self?.receive(event) }
             }
         } catch {
             problem = error.localizedDescription
-            await provider.stop()
+            await self.provider?.stop()
             self.provider = nil
+            self.backup = nil
             phase = .idle
             return
         }
@@ -101,7 +116,21 @@ public final class InterviewSession {
         await thinking?.value
         save()
         provider = nil
+        backup = nil
         phase = .idle
+    }
+
+    private func startProvider() async throws {
+        do {
+            try await provider?.start(systemPrompt: InterviewPrompt.system(for: setup))
+        } catch {
+            guard let failed = provider, let replacement = backup else { throw error }
+            await failed.stop()
+            // If the backup fails too, the first problem is the one worth fixing.
+            do { try await replacement.start(systemPrompt: InterviewPrompt.system(for: setup)) } catch _ { throw error }
+            (provider, backup) = (replacement, failed)
+            notice = "Using \(replacement.name). \(error.localizedDescription)"
+        }
     }
 
     /// Stops listening during small talk or breaks. Answer now still works.
@@ -113,7 +142,7 @@ public final class InterviewSession {
 
     /// Asks for guidance now instead of waiting for a pause.
     public func respondNow() {
-        guard phase == .running, !isThinking, let provider else { return }
+        guard phase == .running, !isThinking else { return }
         isThinking = true
         problem = nil
         thinking = Task {
@@ -123,30 +152,69 @@ public final class InterviewSession {
             let words = candidateWords
             let heard = [carriedOver, transcript.takeUnsent()].filter { !$0.isEmpty }.joined(separator: "\n")
             carriedOver = ""
-            await ask(provider, about: heard)
+            await ask(about: heard)
             answeredWords = words
             detector.reset()
             isThinking = false
         }
     }
 
-    private func ask(_ provider: any AIProvider, about heard: String) async {
+    /// Tries once more after a failure, with the backup AI if there is one.
+    private func ask(about heard: String) async {
         let message = heard.isEmpty
             ? "Nothing new has been said. Suggest what the interviewer should say now." : heard
-        var reply = ""
-        do {
+        var firstFailure: (name: String, reason: String)?
+        while let current = provider {
+            do {
+                if firstFailure != nil {
+                    try await current.start(systemPrompt: InterviewPrompt.system(for: setup, continuing: exchanges))
+                }
+                let reply = try await streamReply(to: message, from: current)
+                guard !Task.isCancelled else { return }
+                if let firstFailure, backup != nil {
+                    notice = "Switched to \(current.name). \(firstFailure.reason)"
+                }
+                covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) })
+                exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance, reply: reply))
+                save()
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                await current.stop()
+                if let replacement = backup { (provider, backup) = (replacement, current) }
+                guard let failure = firstFailure else {
+                    firstFailure = (current.name, error.localizedDescription)
+                    continue
+                }
+                problem = backup == nil ? error.localizedDescription
+                    : "\(failure.name): \(failure.reason) \(current.name): \(error.localizedDescription)"
+                carriedOver = heard
+                return
+            }
+        }
+    }
+
+    private func streamReply(to message: String, from provider: any AIProvider) async throws -> String {
+        var lastProgress = Date.now
+        let work = Task {
+            var reply = ""
             for try await piece in await provider.send(message) {
                 reply += piece
+                lastProgress = .now
                 guidance = Guidance(reply: reply)
             }
-            guard !Task.isCancelled else { return }
-            covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) })
-            exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance))
-            save()
-        } catch {
-            guard !Task.isCancelled else { return }
-            problem = error.localizedDescription
-            carriedOver = heard
+            try Task.checkCancellation()
+            return reply
+        }
+        let watchdog = Task {
+            while Date.now.timeIntervalSince(lastProgress) < patience { try await Task.sleep(for: .milliseconds(200)) }
+            work.cancel()
+        }
+        defer { watchdog.cancel() }
+        do {
+            return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+        } catch is CancellationError {
+            throw NoReply()
         }
     }
 

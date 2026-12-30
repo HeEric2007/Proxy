@@ -30,6 +30,9 @@ struct OverlayView: View {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
+            if let notice = session.notice {
+                Label(notice, systemImage: "arrow.triangle.2.circlepath").font(.callout).foregroundStyle(.secondary)
+            }
             if let problem = session.saveProblem { Text(problem).font(.callout).foregroundStyle(.orange) }
             if session.isPaused {
                 Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill")

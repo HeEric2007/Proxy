@@ -13,8 +13,10 @@ private actor FakeListener: CallListening {
 }
 
 private actor FakeAI: AIProvider {
+    nonisolated let name = "Helper"
+    private(set) var prompts: [String] = []
     var messages: [String] = []
-    func start(systemPrompt: String) {}
+    func start(systemPrompt: String) { prompts.append(systemPrompt) }
     func stop() {}
     func send(_ message: String) -> AsyncThrowingStream<String, Error> {
         messages.append(message)
@@ -49,41 +51,73 @@ private actor FakeAI: AIProvider {
     #expect(session.phase == .idle)
 }
 
+/// Follows a list of outcomes, one per message.
 private actor FlakyAI: AIProvider {
-    struct Offline: LocalizedError { var errorDescription: String? { "Offline" } }
+    enum Outcome { case works, fails, hangs }
+    struct Offline: LocalizedError { var errorDescription: String? { "Offline." } }
+    nonisolated let name = "Main"
     var messages: [String] = []
+    private var outcomes: [Outcome]
+    init(_ outcomes: [Outcome]) { self.outcomes = outcomes }
     func start(systemPrompt: String) {}
     func stop() {}
     func send(_ message: String) -> AsyncThrowingStream<String, Error> {
         messages.append(message)
-        let fails = messages.count == 1
+        let outcome = outcomes.isEmpty ? .works : outcomes.removeFirst()
         return AsyncThrowingStream { stream in
-            if fails { stream.finish(throwing: Offline()) } else { stream.yield("SAY: Go on."); stream.finish() }
+            switch outcome {
+            case .works: stream.yield("SAY: Go on."); stream.finish()
+            case .fails: stream.finish(throwing: Offline())
+            case .hangs: stream.yield("SAY: Half a")
+            }
         }
     }
 }
 
-@MainActor @Test(.timeLimit(.minutes(1))) func resendsAnAnswerThatFailedAndCanStartAgain() async throws {
-    let listener = FakeListener(), ai = FlakyAI()
-    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
-    await session.start(setup: InterviewSetup(), provider: ai)
-    await listener.say("The first answer.", as: .candidate)
+@MainActor private func answer(_ text: String, in session: InterviewSession, from listener: FakeListener) async throws {
+    await listener.say(text, as: .candidate)
     try await Task.sleep(for: .milliseconds(100))
     session.respondNow()
-    try await Task.sleep(for: .milliseconds(500))
-    #expect(session.problem == "Offline")
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func retriesThenResendsAnAnswerThatFailed() async throws {
+    let listener = FakeListener(), ai = FlakyAI([.fails, .fails, .fails, .works])
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(), provider: ai)
+    try await answer("The first answer.", in: session, from: listener)
+    #expect(session.problem == "Offline.")
     #expect(session.exchanges.isEmpty)
 
     session.respondNow()
-    try await Task.sleep(for: .milliseconds(500))
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
     #expect(session.problem == nil)
-    #expect(await ai.messages == ["Candidate: The first answer.", "Candidate: The first answer."])
+    #expect(await ai.messages == Array(repeating: "Candidate: The first answer.", count: 4))
     #expect(session.exchanges.count == 1)
 
     await session.stop()
     await session.start(setup: InterviewSetup(), provider: ai)
     #expect(session.phase == .running)
     #expect(session.exchanges.isEmpty && session.transcript.entries.isEmpty)
+    await session.stop()
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func backupTakesOverWithTheConversation() async throws {
+    let listener = FakeListener(), main = FlakyAI([.works, .hangs]), helper = FakeAI()
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60), patience: 0.5)
+    await session.start(setup: InterviewSetup(), provider: main, backup: helper)
+    try await answer("The first answer.", in: session, from: listener)
+    #expect(session.notice == nil)
+
+    try await answer("The second answer.", in: session, from: listener)
+    #expect(session.notice?.hasPrefix("Switched to Helper.") == true)
+    #expect(session.guidance.sayNext == "Why?")
+    #expect(session.exchanges.count == 2)
+    #expect(await helper.messages == ["Candidate: The second answer."])
+    #expect(await helper.prompts.last?.contains("Candidate: The first answer.") == true)
+
+    try await answer("The third answer.", in: session, from: listener)
+    #expect(await helper.messages.count == 2)
     await session.stop()
 }
 

@@ -48,6 +48,7 @@ final class AppModel {
     var questions: String { didSet { defaults.set(questions, forKey: "questions") } }
     var ai: AIChoice { didSet { defaults.set(ai.rawValue, forKey: "ai") } }
     var model: ModelChoice { didSet { defaults.set(model.rawValue, forKey: "model") } }
+    var usesBackup: Bool { didSet { defaults.set(usesBackup, forKey: "usesBackup") } }
     var apiKey: String
     var importProblem: String?
 
@@ -70,6 +71,7 @@ final class AppModel {
         questions = defaults.string(forKey: "questions") ?? ""
         ai = defaults.string(forKey: "ai").flatMap(AIChoice.init) ?? .claudePlan
         model = defaults.string(forKey: "model").flatMap(ModelChoice.init) ?? .sonnet
+        usesBackup = defaults.object(forKey: "usesBackup") as? Bool ?? true
         apiKey = keychain.read() ?? ""
     }
 
@@ -95,18 +97,23 @@ final class AppModel {
         }
     }
 
-    func start() async {
-        let provider: any AIProvider
-        switch ai {
+    /// Always a plan, so switching never costs extra.
+    var backup: AIChoice { ai == .chatGPTPlan ? .claudePlan : .chatGPTPlan }
+
+    private func provider(for choice: AIChoice) -> any AIProvider {
+        switch choice {
         case .claudePlan:
-            provider = ClaudeCodeProvider(model: model.rawValue)
+            return ClaudeCodeProvider(model: model.rawValue)
         case .chatGPTPlan:
-            provider = CodexProvider()
+            return CodexProvider()
         case .claudeKey:
             keychain.save(apiKey)
-            provider = AnthropicAPIProvider(key: apiKey, model: model.rawValue)
+            return AnthropicAPIProvider(key: apiKey, model: model.rawValue)
         }
-        await session.start(setup: setup, provider: provider)
+    }
+
+    func start() async {
+        await session.start(setup: setup, provider: provider(for: ai), backup: usesBackup ? provider(for: backup) : nil)
         guard session.phase == .running else { return }
         overlay.show()
         hotKey = HotKey { [weak self] in self?.session.respondNow() }

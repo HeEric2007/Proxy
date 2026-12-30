@@ -20,6 +20,7 @@ public actor AnthropicAPIProvider: AIProvider {
         }
     }
 
+    public nonisolated let name = "Claude"
     private let key: String
     private let model: String
     private let session: URLSession
