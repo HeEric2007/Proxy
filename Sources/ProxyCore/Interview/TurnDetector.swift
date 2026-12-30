@@ -43,15 +43,17 @@ public struct TurnDetector: Sendable {
 
     public func isFinished(at time: Date) -> Bool {
         guard let lastNewWords, words > 0 else { return false }
+        // Words follow the voice by a second or two. Much later means the voice was too quiet to notice.
+        let lastSpoke = lastVoice.map { lastNewWords.timeIntervalSince($0) > 3 ? lastNewWords : $0 } ?? lastNewWords
         guard words >= (isQuestion ? min(Self.minimumQuestionWords, minimumWords) : minimumWords) else {
             // Saying "yeah" while the interviewer talks is not an answer.
-            if let lastInterviewerVoice, lastInterviewerVoice > lastVoice ?? lastNewWords { return false }
-            return time.timeIntervalSince(lastVoice ?? lastNewWords) >= Self.shortAnswerPause
+            if let lastInterviewerVoice, lastInterviewerVoice > lastSpoke { return false }
+            return time.timeIntervalSince(lastSpoke) >= Self.shortAnswerPause
         }
         let sinceWords = time.timeIntervalSince(lastNewWords)
         // Constant background sound can hide the pause, so a long gap in the words counts too.
-        guard let lastVoice, sinceWords < pause * 4 else { return sinceWords >= pause }
-        return time.timeIntervalSince(lastVoice) >= pause
+        guard sinceWords < pause * 4 else { return true }
+        return time.timeIntervalSince(lastSpoke) >= pause
     }
 
     public mutating func reset() {

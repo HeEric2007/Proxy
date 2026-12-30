@@ -45,3 +45,14 @@ private let start = Date(timeIntervalSince1970: 0)
     detector.interviewerTalking(at: start + 3)
     #expect(!detector.isFinished(at: start + 20))
 }
+
+@Test func waitsForAVoiceTooQuietToNotice() {
+    var detector = TurnDetector(pause: 2, minimumWords: 6)
+    detector.talking(at: start)
+    // Much later, words keep arriving although no voice was noticed.
+    detector.heard(unansweredWords: 3, at: start + 30)
+    #expect(!detector.isFinished(at: start + 30.2))
+    detector.heard(unansweredWords: 8, at: start + 31)
+    #expect(!detector.isFinished(at: start + 31.2))
+    #expect(detector.isFinished(at: start + 33))
+}
