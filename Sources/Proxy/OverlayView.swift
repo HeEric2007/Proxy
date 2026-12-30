@@ -16,7 +16,9 @@ struct OverlayView: View {
     var body: some View {
         VStack(spacing: 0) {
             status
-            ScrollView { content }
+            Divider()
+            // Without clipping, scrolled advice covers the status line.
+            ScrollView { content }.clipped()
             Divider()
             controls
         }
@@ -73,7 +75,7 @@ struct OverlayView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
         .padding(.top, 14)
-        .padding(.bottom, 2)
+        .padding(.bottom, 10)
     }
 
     private var listeningHint: some View {
