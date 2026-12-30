@@ -10,7 +10,7 @@ public struct TurnDetector: Sendable {
     private static let minimumQuestionWords = 3
 
     /// Silence after a short answer, like "I don't know". Longer, in case it was only a remark.
-    private static let shortAnswerPause: TimeInterval = 4
+    private static let shortAnswerPause: TimeInterval = 3
 
     private var lastVoice: Date?
     private var lastInterviewerVoice: Date?
@@ -45,9 +45,8 @@ public struct TurnDetector: Sendable {
         guard let lastNewWords, words > 0 else { return false }
         guard words >= (isQuestion ? min(Self.minimumQuestionWords, minimumWords) : minimumWords) else {
             // Saying "yeah" while the interviewer talks is not an answer.
-            let last = max(lastNewWords, lastVoice ?? lastNewWords)
             if let lastInterviewerVoice, lastInterviewerVoice > lastVoice ?? lastNewWords { return false }
-            return time.timeIntervalSince(last) >= Self.shortAnswerPause
+            return time.timeIntervalSince(lastVoice ?? lastNewWords) >= Self.shortAnswerPause
         }
         let sinceWords = time.timeIntervalSince(lastNewWords)
         // Constant background sound can hide the pause, so a long gap in the words counts too.
