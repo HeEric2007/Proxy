@@ -9,6 +9,9 @@ private actor FakeListener: CallListening {
     private(set) var isPaused = false
     func setPaused(_ paused: Bool) { isPaused = paused }
     func stop() { report = nil }
+    func talk(from start: Date, seconds: Int) {
+        for second in 0...seconds { report?(.talking(.candidate, start + Double(second))) }
+    }
     func say(_ text: String, as speaker: Speaker) { report?(.words(speaker, .init(text: text, isFinal: true))) }
 }
 
@@ -153,4 +156,20 @@ private actor FlakyAI: AIProvider {
     #expect(session.summary == .ready("SAY: Go on."))
     #expect(session.report.contains("## Overall\n\nSAY: Go on."))
     #expect(await helper.messages.first?.contains("Candidate: It is a blended rate.") == true)
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func timesAnswersEvenAfterAFailure() async throws {
+    let listener = FakeListener(), ai = FlakyAI([.fails, .fails, .works])
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(), provider: ai)
+    await listener.talk(from: .now - 90, seconds: 75)
+    try await answer("It is a blended rate.", in: session, from: listener)
+    #expect(session.problem != nil && session.answerSeconds == 75)
+
+    session.respondNow()
+    while session.isThinking { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(await ai.messages.last == "Candidate: It is a blended rate.\n(The candidate talked for 75 seconds.)")
+    #expect(session.answerSeconds == 0)
+    #expect(session.report.contains("## Answer 1 (talked for 1:15)"))
+    await session.stop()
 }

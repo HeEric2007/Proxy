@@ -13,7 +13,8 @@ public enum FeedbackReport {
             + "since words may have been misheard.")
         if !summary.isEmpty { parts.append("## Overall\n\n\(summary)") }
         for (number, exchange) in exchanges.filter({ !$0.transcript.isEmpty }).enumerated() {
-            parts.append("## Answer \(number + 1)")
+            parts.append("## Answer \(number + 1)"
+                + (exchange.seconds >= 1 ? " (talked for \(exchange.seconds.minutesAndSeconds))" : ""))
             parts.append(exchange.transcript.split(separator: "\n").map { "> \($0)" }.joined(separator: "\n>\n"))
             let guidance = exchange.guidance
             let sections = [("Incorrect", guidance.incorrect), ("Weak or missing", guidance.weak),

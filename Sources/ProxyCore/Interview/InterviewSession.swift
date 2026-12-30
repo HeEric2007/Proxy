@@ -12,6 +12,8 @@ public final class InterviewSession {
         public let id: Int
         public let transcript: String
         public let guidance: Guidance
+        /// How long the candidate talked.
+        public var seconds: TimeInterval = 0
         /// The AI's words before they were split into sections.
         var reply = ""
     }
@@ -29,6 +31,8 @@ public final class InterviewSession {
     public private(set) var isThinking = false
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
+    /// How long the current answer has gone on, in whole seconds.
+    public private(set) var answerSeconds = 0
     public private(set) var problem: String?
     /// The AI answering right now.
     public private(set) var aiName = ""
@@ -46,7 +50,10 @@ public final class InterviewSession {
 
     @ObservationIgnored private let listener: any CallListening
     @ObservationIgnored private let archive: InterviewArchive?
-    @ObservationIgnored private var startedAt = Date.now
+    public private(set) var startedAt = Date.now
+    @ObservationIgnored private var answerTimer = AnswerTimer() {
+        didSet { if answerSeconds != Int(answerTimer.seconds) { answerSeconds = Int(answerTimer.seconds) } }
+    }
     @ObservationIgnored private var lastSaved = ""
     @ObservationIgnored private var provider: (any AIProvider)? { didSet { aiName = provider?.name ?? "" } }
     @ObservationIgnored private var backup: (any AIProvider)?
@@ -82,6 +89,7 @@ public final class InterviewSession {
         covered = []
         answeredWords = 0
         carriedOver = ""
+        answerTimer = AnswerTimer()
         detector.reset()
         hasHeardCandidate = false
         isPaused = false
@@ -185,7 +193,7 @@ public final class InterviewSession {
             let words = candidateWords
             let heard = [carriedOver, transcript.takeUnsent()].filter { !$0.isEmpty }.joined(separator: "\n")
             carriedOver = ""
-            await ask(about: heard)
+            await ask(about: heard, lasting: answerTimer.take())
             answeredWords = words
             detector.reset()
             isThinking = false
@@ -193,9 +201,10 @@ public final class InterviewSession {
     }
 
     /// Tries once more after a failure, with the backup AI if there is one.
-    private func ask(about heard: String) async {
-        let message = heard.isEmpty
+    private func ask(about heard: String, lasting seconds: TimeInterval) async {
+        var message = heard.isEmpty
             ? "Nothing new has been said. Suggest what the interviewer should say now." : heard
+        if !heard.isEmpty && seconds >= 1 { message += "\n(The candidate talked for \(Int(seconds)) seconds.)" }
         var firstFailure: (name: String, reason: String)?
         while let current = provider {
             do {
@@ -208,7 +217,7 @@ public final class InterviewSession {
                     notice = "Switched to \(current.name). \(firstFailure.reason)"
                 }
                 covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) })
-                exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance, reply: reply))
+                exchanges.append(Exchange(id: exchanges.count, transcript: heard, guidance: guidance, seconds: seconds, reply: reply))
                 save()
                 return
             } catch {
@@ -222,6 +231,7 @@ public final class InterviewSession {
                 problem = backup == nil ? error.localizedDescription
                     : "\(failure.name): \(failure.reason) \(current.name): \(error.localizedDescription)"
                 carriedOver = heard
+                answerTimer.putBack(seconds)
                 return
             }
         }
@@ -278,6 +288,7 @@ public final class InterviewSession {
             if speaker == .candidate { hasHeardCandidate = true }
         case .talking(.candidate, let time):
             detector.talking(at: time)
+            answerTimer.talking(at: time)
         case .talking(.interviewer, _):
             break
         }

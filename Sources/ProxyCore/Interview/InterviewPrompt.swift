@@ -54,7 +54,8 @@ public enum InterviewPrompt {
         WRONG: Up to 3 bullets starting with "- ", each giving the incorrect claim, the correction, and \
         (sure) or (check this). Only factual errors. Write none if there are none.
         WEAK: Up to 3 short bullets starting with "- " on vague claims, missing examples or skipped parts of \
-        the question. Write none if there are none.
+        the question. Mention length only if the time they talked was far too long or short for that question. \
+        Write none if there are none.
         HELP: Friendly coaching the interviewer can read out to the candidate instead of moving on, 1-2 sentences, \
         addressed to "you". Aim it at the most important problem in this answer: point them toward the fix or a \
         clearer structure and invite another try, without giving the answer away. Write none if the answer was \

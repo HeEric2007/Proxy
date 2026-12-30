@@ -48,7 +48,7 @@ struct OverlayView: View {
 
     /// Stays put while the advice scrolls, so a paused or broken interview is hard to miss.
     private var status: some View {
-        Group {
+        HStack {
             if session.isPaused {
                 Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill").foregroundStyle(.yellow)
             } else if session.problem != nil {
@@ -59,7 +59,16 @@ struct OverlayView: View {
                     Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(.green)
                 }
             }
+            Spacer(minLength: 8)
+            Group {
+                if session.answerSeconds > 0 { Text("Answer \(TimeInterval(session.answerSeconds).minutesAndSeconds) ·") }
+                Text(session.startedAt, style: .timer).fixedSize()
+                    .help("Time since the interview started")
+            }
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
         }
+        .lineLimit(1)
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
@@ -90,11 +99,17 @@ struct OverlayView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.tint.opacity(0.16), in: .rect(cornerRadius: 12))
-        section("What they meant") { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
+        section("What they meant" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
         section("Incorrect", color: .red) { bullets(shown.incorrect) }
         section("Weak or missing", color: .orange) { bullets(shown.weak) }
         if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
         if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
+    }
+
+    private var talkedFor: String? {
+        guard !isArriving, let seconds = (lookingBackAt.map { session.exchanges[$0] } ?? session.exchanges.last)?.seconds,
+              seconds >= 1 else { return nil }
+        return seconds.minutesAndSeconds
     }
 
     private var answerPicker: some View {

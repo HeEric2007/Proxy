@@ -23,6 +23,6 @@ public enum SummaryWriter {
 
     static func message(for exchanges: [InterviewSession.Exchange]) -> String {
         exchanges.filter { !$0.transcript.isEmpty }
-            .map { "\($0.transcript)\n\nFeedback:\n\($0.reply)" }.joined(separator: "\n\n---\n\n")
+            .map { "\($0.transcript)\n(They talked for \(Int($0.seconds)) seconds.)\n\nFeedback:\n\($0.reply)" }.joined(separator: "\n\n---\n\n")
     }
 }

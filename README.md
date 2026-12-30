@@ -8,6 +8,7 @@ each answer, shows:
 - what was incorrect, weak or missing
 - a tip you can read out to help them improve the answer, and a stronger version of it
 - which of your planned questions you have asked
+- how long the answer took, and how long the interview has been going
 
 At the end it sums up their strengths, repeated mistakes and what to practice, in a report you can give them.
 

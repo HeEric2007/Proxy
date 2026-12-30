@@ -67,4 +67,7 @@ func liveSpokenInterviewGetsACritique() async throws {
     #expect(session.transcript.entries.map(\.speaker) == [.interviewer, .candidate])
     #expect(!session.guidance.incorrect.isEmpty)
     #expect(session.covered == [1])
+    let talked = try #require(session.exchanges.first?.seconds)
+    print("Talked for \(talked) seconds")
+    #expect((2...8).contains(talked))
 }

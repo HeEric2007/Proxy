@@ -22,6 +22,10 @@ actor DemoListener: CallListening {
             for (index, (speaker, line)) in lines.enumerated() {
                 try? await Task.sleep(for: .seconds(index == 2 ? 8 : 1))
                 guard !Task.isCancelled else { return }
+                if speaker == .candidate {
+                    // Pretends the answer took eight seconds to say.
+                    for second in stride(from: -8.0, through: 0, by: 1) { onEvent(.talking(speaker, .now + second)) }
+                }
                 onEvent(.words(speaker, .init(text: line, isFinal: true)))
             }
         }
