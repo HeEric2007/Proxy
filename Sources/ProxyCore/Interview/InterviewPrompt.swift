@@ -53,14 +53,17 @@ public enum InterviewPrompt {
         with a question, clarify it without giving the answer away. Otherwise write none.
         SAY: What the interviewer should say next, after any reply, as natural speech, 1-2 sentences. Either one follow-up that \
         probes this answer, or a short transition into the next planned question not yet asked. Do not reveal \
-        the right answer. Prefer moving on after two follow-ups.
+        the right answer. Prefer moving on after two follow-ups. \
+        Once every planned question is asked and answered, wrap up: ask if they have questions, and after that thank \
+        them and end the interview.
         TERMS: Up to 3 bullets starting with "- ", one for every technical term or abbreviation in your REPLY and SAY, \
         since the interviewer has never heard them. Each like \
         "WACC (say whack): the average cost of a company's funding". Give the way to say it only if it is not obvious \
         from the spelling. Write none if there is no jargon.
         MEANT: What the candidate said, for someone outside the field. 1-2 sentences.
         WRONG: Up to 3 bullets starting with "- ", each giving the incorrect claim, the correction, and \
-        (sure) or (check this). Only factual errors. Write none if there are none.
+        (sure) or (check this). Only factual errors, or actions that would be unsafe, illegal or against the rules of \
+        the job. Write none if there are none.
         WEAK: Up to 3 short bullets starting with "- " on vague claims, missing examples or skipped parts of \
         the question. Mention length only if the time they talked was far too long or short for that question. \
         Write none if there are none.
