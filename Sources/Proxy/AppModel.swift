@@ -24,8 +24,8 @@ enum AIChoice: String, CaseIterable, Identifiable {
         case .chatGPTPlan:
             "Uses the Codex login on this Mac and your plan's usual model. Counts toward your plan's limits, with no extra charge."
         case .geminiKey:
-            "Uses a free key from Google AI Studio (aistudio.google.com/apikey). On the free tier, Google may use what you send to improve its products."
-        case .claudeKey: "Pay as you go. The key is stored in this Mac's Keychain."
+            "Uses a free key from [Google AI Studio](https://aistudio.google.com/apikey). On the free tier, Google may use what you send to improve its products."
+        case .claudeKey: "Pay as you go, with a key from the [Claude Console](https://platform.claude.com). It is stored in this Mac's Keychain."
         }
     }
 }

@@ -7,7 +7,7 @@ struct AISettings: View {
         Picker("Connect with", selection: $model.ai) {
             ForEach(AIChoice.allCases) { Text($0.title).tag($0) }
         }
-        Text(model.ai.explanation).font(.callout).foregroundStyle(.secondary)
+        Text(LocalizedStringKey(model.ai.explanation)).font(.callout).foregroundStyle(.secondary)
         keyField(for: model.ai)
         ConnectionRow(model: model, choice: model.ai).id(model.ai)
         if model.ai == .claudePlan || model.ai == .claudeKey {
@@ -33,7 +33,7 @@ struct AISettings: View {
     @ViewBuilder private func keyField(for choice: AIChoice) -> some View {
         if model.keys[choice] != nil {
             SecureField("\(choice.title.replacingOccurrences(of: " API key", with: "")) key", text: Binding(
-                get: { model.keys[choice] ?? "" }, set: { model.keys[choice] = $0 }))
+                get: { model.keys[choice] ?? "" }, set: { model.keys[choice] = $0 }), prompt: Text("Paste your key here"))
         }
     }
 }
