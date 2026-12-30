@@ -202,7 +202,15 @@ struct OverlayView: View {
         let text = line.trimmingCharacters(in: CharacterSet(charactersIn: "-• "))
             .replacingOccurrences(of: " (sure)", with: "")
             .replacingOccurrences(of: "(check this)", with: "**Double-check this.**")
-        return (try? AttributedString(markdown: text)) ?? AttributedString(text)
+        return AttributedString(advice: text)
+    }
+}
+
+extension AttributedString {
+    /// Shows the AI's bold text. Leaves everything else alone, since full Markdown drops the numbers from lists.
+    init(advice: String) {
+        self = (try? AttributedString(
+            markdown: advice, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(advice)
     }
 }
 

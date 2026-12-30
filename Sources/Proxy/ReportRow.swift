@@ -33,8 +33,7 @@ struct ReportRow: View {
                     if line.hasPrefix("#") {
                         Text(line.drop { $0 == "#" || $0 == " " }).font(.headline).padding(.top, 4)
                     } else {
-                        Text((try? AttributedString(markdown: line.hasPrefix("- ") ? "• " + line.dropFirst(2) : String(line)))
-                            ?? AttributedString(line))
+                        Text(AttributedString(advice: line.hasPrefix("- ") ? "• " + line.dropFirst(2) : String(line)))
                     }
                 }
             }
