@@ -51,6 +51,8 @@ final class AppModel {
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private let keychain = KeychainStore()
+    @ObservationIgnored private lazy var overlay = OverlayController(model: self)
+    @ObservationIgnored private var hotKey: HotKey?
 
     init() {
         let defaults = UserDefaults.standard
@@ -93,9 +95,14 @@ final class AppModel {
             provider = AnthropicAPIProvider(key: apiKey, model: model.rawValue)
         }
         await session.start(setup: setup, provider: provider)
+        guard session.phase == .running else { return }
+        overlay.show()
+        hotKey = HotKey { [weak self] in self?.session.respondNow() }
     }
 
     func stop() async {
+        hotKey = nil
+        overlay.hide()
         await session.stop()
     }
 }
