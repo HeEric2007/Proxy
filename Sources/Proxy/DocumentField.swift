@@ -22,7 +22,8 @@ struct DocumentField: View {
             load(url)
             return problem == nil
         }
-        HintedEditor(text: $text, hint: hint)
+        // Small until there is something to read, so the settings below stay in view.
+        HintedEditor(text: $text, hint: hint, height: text.isEmpty ? 36 : 100)
             .onChange(of: text) { _, new in
                 // Text boxes turn a dropped file into its path, so read the file instead.
                 let path = new.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -46,12 +47,13 @@ struct DocumentField: View {
 struct HintedEditor: View {
     @Binding var text: String
     let hint: String
+    var height: CGFloat = 100
 
     var body: some View {
         TextEditor(text: $text)
             .font(.body)
             .scrollContentBackground(.hidden)
-            .frame(height: 100)
+            .frame(height: height)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(hint).foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(false)
