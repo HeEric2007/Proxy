@@ -28,6 +28,10 @@ public actor ClaudeCodeProvider: AIProvider {
     private var process: Process?
     private var input: FileHandle?
     private var reply: AsyncThrowingStream<String, Error>.Continuation?
+    private var systemPrompt: String?
+    /// Finished exchanges, so a replacement process knows what has been said.
+    private var history: [(message: String, reply: String)] = []
+    private var pending = (message: "", reply: "")
 
     public init(model: String = "sonnet", executable: URL? = ClaudeCodeProvider.findExecutable()) {
         self.model = model
@@ -36,6 +40,20 @@ public actor ClaudeCodeProvider: AIProvider {
 
     public func start(systemPrompt: String) async throws {
         await stop()
+        history = []
+        self.systemPrompt = systemPrompt
+        try launch(systemPrompt: systemPrompt)
+    }
+
+    /// Claude Code can exit during a long call. This starts it again with the conversation so far.
+    private func relaunch() throws {
+        guard let systemPrompt else { throw Failure.stopped("Start the interview again.") }
+        let past = history.map { "\($0.message)\n\nYour reply:\n\($0.reply)" }.joined(separator: "\n\n")
+        try launch(systemPrompt: past.isEmpty ? systemPrompt
+            : systemPrompt + "\n\n<interview_so_far>\n\(past)\n</interview_so_far>")
+    }
+
+    private func launch(systemPrompt: String) throws {
         guard let executable else { throw Failure.notInstalled }
         try Self.checkLogin(executable)
 
@@ -75,16 +93,17 @@ public actor ClaudeCodeProvider: AIProvider {
             continuation.finish(throwing: Failure.busy)
             return stream
         }
-        guard let input, process?.isRunning == true else {
-            continuation.finish(throwing: Failure.stopped("Start the session again."))
-            return stream
-        }
         do {
+            if process?.isRunning != true { try relaunch() }
+            guard let input else { throw Failure.stopped("Press Respond now to reconnect.") }
             let body: [String: Any] = ["type": "user", "message": ["role": "user", "content": message]]
             var data = try JSONSerialization.data(withJSONObject: body)
             data.append(0x0A)
             try input.write(contentsOf: data)
             reply = continuation
+            pending = (message, "")
+        } catch let failure as Failure {
+            continuation.finish(throwing: failure)
         } catch {
             continuation.finish(throwing: Failure.stopped(error.localizedDescription))
         }
@@ -93,6 +112,7 @@ public actor ClaudeCodeProvider: AIProvider {
 
     public func stop() async {
         finish(throwing: CancellationError())
+        systemPrompt = nil
         try? input?.close()
         input = nil
         process?.terminate()
@@ -102,8 +122,12 @@ public actor ClaudeCodeProvider: AIProvider {
     private func receive(_ line: String, from source: Process) {
         guard source === process else { return }
         switch Self.event(from: line) {
-        case .text(let text): reply?.yield(text)
-        case .done: finish()
+        case .text(let text):
+            pending.reply += text
+            reply?.yield(text)
+        case .done:
+            history.append(pending)
+            finish()
         case .failed(let detail): finish(throwing: Failure.replyFailed(detail))
         case .billsAPIKey:
             finish(throwing: Failure.wouldBillAPIKey)
@@ -114,7 +138,7 @@ public actor ClaudeCodeProvider: AIProvider {
 
     private func ended(_ source: Process) {
         guard source === process else { return }
-        finish(throwing: Failure.stopped("Start the session again."))
+        finish(throwing: Failure.stopped("Press Respond now to reconnect."))
         process = nil
         input = nil
     }

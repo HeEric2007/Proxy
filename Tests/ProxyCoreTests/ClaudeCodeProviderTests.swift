@@ -67,6 +67,23 @@ private func collect(_ stream: AsyncThrowingStream<String, Error>) async throws 
     }
 }
 
+@Test(.timeLimit(.minutes(1))) func reconnectsAndRemembersAfterACrash() async throws {
+    // Answers once, exits, and reports what the replacement process was told.
+    let once = #"""
+    for last; do :; done
+    seen=First; [[ "$last" == *"Candidate: one"* ]] && seen=Remembered
+    read line
+    echo "{\"type\":\"stream_event\",\"event\":{\"delta\":{\"type\":\"text_delta\",\"text\":\"$seen\"}}}"
+    echo '{"type":"result","is_error":false}'
+    """#
+    try await withFakeClaude(session: once) { provider in
+        try await provider.start(systemPrompt: "Help.")
+        #expect(try await collect(await provider.send("Candidate: one")) == "First")
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(try await collect(await provider.send("Candidate: two")) == "Remembered")
+    }
+}
+
 /// Uses the real Claude login, so it only runs when asked: PROXY_LIVE=1 scripts/test.sh --filter livePlan
 @Test(.enabled(if: ProcessInfo.processInfo.environment["PROXY_LIVE"] == "1"), .timeLimit(.minutes(1)))
 func livePlanAnswersTwoTurns() async throws {
