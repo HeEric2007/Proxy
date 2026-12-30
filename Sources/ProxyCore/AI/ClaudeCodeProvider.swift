@@ -39,6 +39,12 @@ public actor ClaudeCodeProvider: AIProvider {
         self.executable = executable
     }
 
+    public func account() throws -> String {
+        guard let executable else { throw Failure.notInstalled }
+        let plan = try Self.checkLogin(executable)
+        return "Logged in with a Claude \(plan.map { "\($0.capitalized) " } ?? "")plan"
+    }
+
     public func start(systemPrompt: String) async throws {
         await stop()
         history = []
@@ -172,8 +178,9 @@ public actor ClaudeCodeProvider: AIProvider {
         }
     }
 
-    /// Checks the login type before any message is sent.
-    private static func checkLogin(_ executable: URL) throws {
+    /// Checks the login type before any message is sent. Returns the plan's name.
+    @discardableResult
+    private static func checkLogin(_ executable: URL) throws -> String? {
         let process = Process()
         let stdout = Pipe()
         process.executableURL = executable
@@ -187,6 +194,7 @@ public actor ClaudeCodeProvider: AIProvider {
         let status = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         guard status?["loggedIn"] as? Bool == true else { throw Failure.notLoggedIn }
         guard status?["authMethod"] as? String == "claude.ai" else { throw Failure.wouldBillAPIKey }
+        return status?["subscriptionType"] as? String
     }
 
     /// Removes settings that would switch Claude Code from the plan to paid API access.

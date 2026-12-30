@@ -9,6 +9,7 @@ struct AISettings: View {
         }
         Text(model.ai.explanation).font(.callout).foregroundStyle(.secondary)
         keyField(for: model.ai)
+        ConnectionRow(model: model, choice: model.ai).id(model.ai)
         if model.ai == .claudePlan || model.ai == .claudeKey {
             Picker("Model", selection: $model.model) {
                 ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
@@ -23,7 +24,10 @@ struct AISettings: View {
             Text("Backup")
             Text("Takes over if the first one stops working. The interview is sent there only if that happens.")
         }
-        if let backup = model.backup { keyField(for: backup) }
+        if let backup = model.backup {
+            keyField(for: backup)
+            ConnectionRow(model: model, choice: backup).id(backup)
+        }
     }
 
     @ViewBuilder private func keyField(for choice: AIChoice) -> some View {

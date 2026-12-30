@@ -30,6 +30,8 @@ public final class InterviewSession {
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
     public private(set) var problem: String?
+    /// The AI answering right now.
+    public private(set) var aiName = ""
     /// Says so when the backup AI has taken over.
     public private(set) var notice: String?
 
@@ -46,7 +48,7 @@ public final class InterviewSession {
     @ObservationIgnored private let archive: InterviewArchive?
     @ObservationIgnored private var startedAt = Date.now
     @ObservationIgnored private var lastSaved = ""
-    @ObservationIgnored private var provider: (any AIProvider)?
+    @ObservationIgnored private var provider: (any AIProvider)? { didSet { aiName = provider?.name ?? "" } }
     @ObservationIgnored private var backup: (any AIProvider)?
     /// How long a reply may go silent before it counts as failed, in seconds.
     @ObservationIgnored private let patience: TimeInterval

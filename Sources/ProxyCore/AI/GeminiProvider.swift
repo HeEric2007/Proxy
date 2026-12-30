@@ -38,7 +38,7 @@ public actor GeminiProvider: AIProvider {
         let (data, response) = try await session.data(for: Self.request(key: key, path: model))
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw Self.failure(status: status, body: data) }
-        return "Gemini key"
+        return "Google accepted this key"
     }
 
     public func start(systemPrompt: String) throws {

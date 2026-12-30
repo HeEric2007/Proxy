@@ -26,6 +26,12 @@ struct OverlayView: View {
 
     var content: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if session.problem == nil {
+                Label { Text("Connected to \(session.aiName)").foregroundStyle(.secondary) } icon: {
+                    Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(.green)
+                }
+                .font(.caption)
+            }
             if let problem = session.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)

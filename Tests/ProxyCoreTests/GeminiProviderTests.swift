@@ -13,7 +13,7 @@ private typealias Provider = GeminiProvider
         (200, "data: {\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}\n\n"),
     ])
     let provider = Provider(key: "gemini-test", session: server)
-    #expect(try await provider.account() == "Gemini key")
+    #expect(try await provider.account() == "Google accepted this key")
     try await provider.start(systemPrompt: "Help.")
     func ask(_ text: String) async throws -> String {
         var answer = ""

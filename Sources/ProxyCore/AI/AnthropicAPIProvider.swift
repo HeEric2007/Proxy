@@ -33,6 +33,18 @@ public actor AnthropicAPIProvider: AIProvider {
         self.session = session
     }
 
+    /// Looks the model up, which is free.
+    public func account() async throws -> String {
+        guard !key.isEmpty else { throw Failure.missingKey }
+        var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/models/\(model)")!)
+        request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
+        request.setValue(key, forHTTPHeaderField: "x-api-key")
+        let (data, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status == 200 else { throw Self.failure(status: status, body: String(decoding: data, as: UTF8.self)) }
+        return "Anthropic accepted this key"
+    }
+
     public func start(systemPrompt: String) throws {
         guard !key.isEmpty else { throw Failure.missingKey }
         self.systemPrompt = systemPrompt

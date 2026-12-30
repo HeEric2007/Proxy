@@ -44,6 +44,14 @@ public actor CodexProvider: AIProvider {
         self.executable = executable
     }
 
+    public func account() async throws -> String {
+        guard let executable else { throw Failure.notInstalled }
+        await stop()
+        defer { shutDown(throwing: CancellationError()) }
+        let plan = try await connect(executable)["planType"] as? String
+        return "Logged in with a ChatGPT \(plan.map { $0 == "unknown" ? "" : "\($0.capitalized) " } ?? "")plan"
+    }
+
     public func start(systemPrompt: String) async throws {
         await stop()
         history = []
@@ -96,7 +104,21 @@ public actor CodexProvider: AIProvider {
 
     private func launch(systemPrompt: String) async throws {
         guard let executable else { throw Failure.notInstalled }
-        let folder = FileManager.default.temporaryDirectory.path
+        _ = try await connect(executable)
+
+        let servers = try await request("mcpServerStatus/list", [:])["data"] as? [JSON] ?? []
+        guard servers.allSatisfy({ ($0["tools"] as? JSON ?? [:]).isEmpty }) else { throw Failure.toolsStillOn }
+
+        let started = try await request("thread/start", [
+            "baseInstructions": systemPrompt, "cwd": FileManager.default.temporaryDirectory.path, "ephemeral": true,
+            "sandbox": "read-only", "approvalPolicy": "never",
+        ])
+        thread = (started["thread"] as? JSON)?["id"] as? String
+        guard thread != nil else { throw Failure.stopped }
+    }
+
+    /// Starts Codex and returns the account it is logged in with.
+    private func connect(_ executable: URL) async throws -> JSON {
         try run(executable, arguments: Self.arguments(disabling: Self.connectedTools(executable)))
         _ = try await request("initialize", ["clientInfo": ["name": "proxy", "title": "Proxy", "version": "0.1.0"]])
         try write(["method": "initialized"])
@@ -104,16 +126,7 @@ public actor CodexProvider: AIProvider {
         let account = try await request("account/read", [:])["account"] as? JSON
         guard let account else { throw Failure.notLoggedIn }
         guard account["type"] as? String == "chatgpt" else { throw Failure.wouldBillAPIKey }
-
-        let servers = try await request("mcpServerStatus/list", [:])["data"] as? [JSON] ?? []
-        guard servers.allSatisfy({ ($0["tools"] as? JSON ?? [:]).isEmpty }) else { throw Failure.toolsStillOn }
-
-        let started = try await request("thread/start", [
-            "baseInstructions": systemPrompt, "cwd": folder, "ephemeral": true,
-            "sandbox": "read-only", "approvalPolicy": "never",
-        ])
-        thread = (started["thread"] as? JSON)?["id"] as? String
-        guard thread != nil else { throw Failure.stopped }
+        return account
     }
 
     private func run(_ executable: URL, arguments: [String]) throws {

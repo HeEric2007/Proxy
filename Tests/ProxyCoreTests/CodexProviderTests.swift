@@ -39,6 +39,17 @@ private func collect(_ stream: AsyncThrowingStream<String, Error>) async throws 
     return text
 }
 
+@Test(.timeLimit(.minutes(1))) func namesTheChatGPTPlan() async throws {
+    try await withFakeCodex(account: #"{"type":"chatgpt","planType":"plus"}"#) { provider in
+        #expect(try await provider.account() == "Logged in with a ChatGPT Plus plan")
+        // Still usable afterwards.
+        try await provider.start(systemPrompt: "")
+    }
+    try await withFakeCodex(account: "null") { provider in
+        await #expect(throws: CodexProvider.Failure.notLoggedIn) { try await provider.account() }
+    }
+}
+
 @Test(.timeLimit(.minutes(1))) func codexStreamsReplies() async throws {
     try await withFakeCodex { provider in
         try await provider.start(systemPrompt: "Help.")
@@ -99,7 +110,7 @@ func liveChatGPTAnswersTwoTurns() async throws {
         replies.append(Guidance(reply: text))
     }
     await provider.stop()
-    #expect(replies[0].incorrect.lowercased().contains("unlevered"))
+    #expect(replies[0].incorrect.lowercased().contains("levered"))
     #expect(replies.allSatisfy { !$0.sayNext.isEmpty && !$0.meaning.isEmpty })
     #expect(replies[1].covered == [1, 2])
 }

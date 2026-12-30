@@ -121,7 +121,7 @@ final class AppModel {
         return key
     }
 
-    private func provider(for choice: AIChoice) -> any AIProvider {
+    func provider(for choice: AIChoice) -> any AIProvider {
         switch choice {
         case .claudePlan:
             return ClaudeCodeProvider(model: model.rawValue)

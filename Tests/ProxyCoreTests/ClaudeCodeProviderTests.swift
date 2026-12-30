@@ -19,7 +19,7 @@ import Testing
 
 /// Runs a stand-in for Claude Code so failures can be tested without the real one.
 private func withFakeClaude(
-    login: String = #"{"loggedIn":true,"authMethod":"claude.ai"}"#, session: String = "cat > /dev/null",
+    login: String = #"{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"pro"}"#, session: String = "cat > /dev/null",
     _ body: (ClaudeCodeProvider) async throws -> Void
 ) async throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "fake-claude-\(UUID().uuidString)")
@@ -47,6 +47,16 @@ private func collect(_ stream: AsyncThrowingStream<String, Error>) async throws 
     }
     try await withFakeClaude(login: #"{"loggedIn":true,"authMethod":"api_key"}"#) { provider in
         await #expect(throws: ClaudeCodeProvider.Failure.wouldBillAPIKey) { try await provider.start(systemPrompt: "") }
+    }
+}
+
+@Test func namesTheClaudePlan() async throws {
+    try await withFakeClaude { provider in
+        let account = try await provider.account()
+        #expect(account == "Logged in with a Claude Pro plan")
+    }
+    try await withFakeClaude(login: #"{"loggedIn":false}"#) { provider in
+        await #expect(throws: ClaudeCodeProvider.Failure.notLoggedIn) { try await provider.account() }
     }
 }
 

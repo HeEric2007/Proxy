@@ -16,6 +16,7 @@ private actor FakeAI: AIProvider {
     nonisolated let name = "Helper"
     private(set) var prompts: [String] = []
     var messages: [String] = []
+    func account() -> String { name }
     func start(systemPrompt: String) { prompts.append(systemPrompt) }
     func stop() {}
     func send(_ message: String) -> AsyncThrowingStream<String, Error> {
@@ -59,6 +60,7 @@ private actor FlakyAI: AIProvider {
     var messages: [String] = []
     private var outcomes: [Outcome]
     init(_ outcomes: [Outcome]) { self.outcomes = outcomes }
+    func account() -> String { name }
     func start(systemPrompt: String) {}
     func stop() {}
     func send(_ message: String) -> AsyncThrowingStream<String, Error> {
@@ -111,6 +113,7 @@ private actor FlakyAI: AIProvider {
 
     try await answer("The second answer.", in: session, from: listener)
     #expect(session.notice?.hasPrefix("Switched to Helper.") == true)
+    #expect(session.aiName == "Helper")
     #expect(session.guidance.sayNext == "Why?")
     #expect(session.exchanges.count == 2)
     #expect(await helper.messages == ["Candidate: The second answer."])
