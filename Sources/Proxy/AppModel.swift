@@ -105,8 +105,12 @@ final class AppModel {
             questions: list, resume: resume)
     }
 
-    var canStart: Bool {
-        session.phase == .idle && !setup.role.isEmpty && hasKeyIfNeeded(ai)
+    var canStart: Bool { session.phase == .idle && whyNotReady == nil }
+
+    /// What is still needed before an interview can start.
+    var whyNotReady: String? {
+        if setup.role.isEmpty { return "Enter the role at the top to start." }
+        return hasKeyIfNeeded(ai) ? nil : "Add a key under AI to start."
     }
 
     private static func keychain(for choice: AIChoice) -> KeychainStore {

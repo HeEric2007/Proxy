@@ -145,7 +145,7 @@ struct OverlayView: View {
 
     @ViewBuilder private var tip: some View {
         if !shown.again.isEmpty { section("Compared with last time", color: .blue) { Text(shown.again) } }
-        if !shown.help.isEmpty { section("Help them improve", color: .green) { Text(shown.help) } }
+        if !shown.help.isEmpty { section("Or, to help them try again, say", color: .green) { Text(shown.help) } }
     }
 
     @ViewBuilder private var feedback: some View {

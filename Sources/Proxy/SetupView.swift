@@ -71,7 +71,7 @@ struct SetupView: View {
                 Text(problem).foregroundStyle(.red)
             }
             HStack {
-                Text("Make sure everyone on the call has agreed to this. Wear headphones.")
+                Text(model.whyNotReady ?? "Make sure everyone on the call has agreed to this. Wear headphones.")
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 if model.session.phase == .running {
