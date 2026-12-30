@@ -5,18 +5,22 @@ import ProxyCore
 /// Which AI to use, and how it is paid for.
 enum AIChoice: String, CaseIterable, Identifiable {
     case claudePlan
+    case chatGPTPlan
     case claudeKey
 
     var id: Self { self }
     var title: String {
         switch self {
         case .claudePlan: "Claude plan"
+        case .chatGPTPlan: "ChatGPT plan"
         case .claudeKey: "Claude API key"
         }
     }
     var explanation: String {
         switch self {
         case .claudePlan: "Uses the Claude Code login on this Mac. Counts toward your plan's limits, with no extra charge."
+        case .chatGPTPlan:
+            "Uses the Codex login on this Mac and your plan's usual model. Counts toward your plan's limits, with no extra charge."
         case .claudeKey: "Pay as you go. The key is stored in this Mac's Keychain."
         }
     }
@@ -77,7 +81,7 @@ final class AppModel {
     }
 
     var canStart: Bool {
-        session.phase == .idle && !setup.role.isEmpty && (ai == .claudePlan || !apiKey.isEmpty)
+        session.phase == .idle && !setup.role.isEmpty && (ai != .claudeKey || !apiKey.isEmpty)
     }
 
     func importListing(from url: URL) {
@@ -95,6 +99,8 @@ final class AppModel {
         switch ai {
         case .claudePlan:
             provider = ClaudeCodeProvider(model: model.rawValue)
+        case .chatGPTPlan:
+            provider = CodexProvider()
         case .claudeKey:
             keychain.save(apiKey)
             provider = AnthropicAPIProvider(key: apiKey, model: model.rawValue)

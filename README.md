@@ -18,6 +18,7 @@ appears in screen shares.
 - macOS 26 or later
 - One of:
   - Claude Code, logged in with your own Claude plan. Replies count toward your plan's limits.
+  - Codex, logged in with your own ChatGPT plan. Codex's tools are switched off, so it only writes text.
   - A [Claude API key](https://platform.claude.com), billed per use.
 
 ## Build and run
@@ -40,7 +41,7 @@ the first time you start an interview.
 ## Privacy
 
 Speech is transcribed on your Mac, and audio is never saved or uploaded. The transcript, role, job listing and
-questions are sent to Claude. API keys are stored in the Keychain.
+questions are sent to the AI you choose. API keys are stored in the Keychain.
 
 AI feedback can be wrong, and words can be misheard. Check anything important.
 
@@ -48,6 +49,6 @@ AI feedback can be wrong, and words can be misheard. Check anything important.
 
 ```sh
 scripts/test.sh                                         # all tests
-PROXY_LIVE=1 scripts/test.sh --filter livePlan          # also uses your Claude login
+PROXY_LIVE=1 scripts/test.sh --filter live              # also uses your Claude and ChatGPT logins
 scripts/build-app.sh debug && open build/Proxy.app --args --demo   # scripted call
 ```

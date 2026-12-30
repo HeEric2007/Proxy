@@ -35,8 +35,10 @@ struct SetupView: View {
                     if model.ai == .claudeKey {
                         SecureField("API key", text: $model.apiKey)
                     }
-                    Picker("Model", selection: $model.model) {
-                        ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
+                    if model.ai != .chatGPTPlan {
+                        Picker("Model", selection: $model.model) {
+                            ForEach(ModelChoice.allCases) { Text($0.title).tag($0) }
+                        }
                     }
                 }
             }
