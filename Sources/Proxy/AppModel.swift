@@ -45,12 +45,12 @@ enum ModelChoice: String, CaseIterable, Identifiable {
 final class AppModel {
     var role: String { didSet { defaults.set(role, forKey: "role") } }
     var jobListing: String { didSet { defaults.set(jobListing, forKey: "jobListing") } }
+    var resume: String { didSet { defaults.set(resume, forKey: "resume") } }
     var questions: String { didSet { defaults.set(questions, forKey: "questions") } }
     var ai: AIChoice { didSet { defaults.set(ai.rawValue, forKey: "ai") } }
     var model: ModelChoice { didSet { defaults.set(model.rawValue, forKey: "model") } }
     var usesBackup: Bool { didSet { defaults.set(usesBackup, forKey: "usesBackup") } }
     var apiKey: String
-    var importProblem: String?
 
     #if DEBUG
     let session = DemoListener.isRequested ? InterviewSession(listener: DemoListener())
@@ -68,6 +68,7 @@ final class AppModel {
         let defaults = UserDefaults.standard
         role = defaults.string(forKey: "role") ?? ""
         jobListing = defaults.string(forKey: "jobListing") ?? ""
+        resume = defaults.string(forKey: "resume") ?? ""
         questions = defaults.string(forKey: "questions") ?? ""
         ai = defaults.string(forKey: "ai").flatMap(AIChoice.init) ?? .claudePlan
         model = defaults.string(forKey: "model").flatMap(ModelChoice.init) ?? .sonnet
@@ -80,21 +81,12 @@ final class AppModel {
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         return InterviewSetup(
-            role: role.trimmingCharacters(in: .whitespacesAndNewlines), jobListing: jobListing, questions: list)
+            role: role.trimmingCharacters(in: .whitespacesAndNewlines), jobListing: jobListing,
+            questions: list, resume: resume)
     }
 
     var canStart: Bool {
         session.phase == .idle && !setup.role.isEmpty && (ai != .claudeKey || !apiKey.isEmpty)
-    }
-
-    func importListing(from url: URL) {
-        do {
-            jobListing = try JobListingImporter.text(from: url)
-            importProblem = jobListing.count < JobListingImporter.characterLimit ? nil
-                : "That PDF is very long, so only the first part was added. Check that it has the listing."
-        } catch {
-            importProblem = error.localizedDescription
-        }
     }
 
     /// Always a plan, so switching never costs extra.

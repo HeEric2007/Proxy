@@ -13,11 +13,11 @@ import Testing
         at: NSPoint(x: 20, y: 100), withAttributes: [.font: NSFont.systemFont(ofSize: 14)])
     context.endPDFPage()
     context.closePDF()
-    #expect(try JobListingImporter.text(from: url).contains("Investment Banking Analyst"))
+    #expect(try DocumentImporter.text(from: url).contains("Investment Banking Analyst"))
 }
 
 @Test func rejectsFilesThatAreNotPDFs() {
-    #expect(throws: JobListingImporter.Failure.self) {
-        try JobListingImporter.text(from: URL(filePath: "/etc/hosts"))
+    #expect(throws: DocumentImporter.Failure.self) {
+        try DocumentImporter.text(from: URL(filePath: "/etc/hosts"))
     }
 }

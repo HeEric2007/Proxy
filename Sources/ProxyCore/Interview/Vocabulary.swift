@@ -3,7 +3,7 @@ import Foundation
 /// Finds acronyms and product names in the setup so the speech model expects to hear them.
 public enum Vocabulary {
     public static func terms(in setup: InterviewSetup, limit: Int = 100) -> [String] {
-        let text = ([setup.role] + setup.questions + [setup.jobListing]).joined(separator: " ")
+        let text = ([setup.role] + setup.questions + [setup.jobListing, setup.resume]).joined(separator: " ")
         var seen = Set<String>()
         var terms: [String] = []
         for word in text.components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "+#&")).inverted) {

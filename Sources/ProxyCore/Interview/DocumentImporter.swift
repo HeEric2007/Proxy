@@ -1,8 +1,8 @@
 import Foundation
 import PDFKit
 
-/// Reads the text of a job listing saved with Cmd+P > Save as PDF.
-public enum JobListingImporter {
+/// Reads the text of a PDF, such as a job listing saved with Cmd+P or a resume.
+public enum DocumentImporter {
     public enum Failure: LocalizedError {
         case unreadable
         case noText
@@ -10,12 +10,12 @@ public enum JobListingImporter {
         public var errorDescription: String? {
             switch self {
             case .unreadable: "That file could not be opened as a PDF."
-            case .noText: "That PDF has no readable text. Paste the job listing instead."
+            case .noText: "That PDF has no readable text. Paste the text instead."
             }
         }
     }
 
-    /// Plenty for a listing. Printed web pages can run on much longer.
+    /// Plenty for a listing or resume. Printed web pages can run on much longer.
     public static let characterLimit = 40_000
 
     public static func text(from url: URL) throws -> String {

@@ -1,11 +1,8 @@
 import ProxyCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SetupView: View {
     @Bindable var model: AppModel
-    @State private var isImporting = false
-    @State private var isDropTarget = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,17 +17,15 @@ struct SetupView: View {
                 }
                 Section("Interview") {
                     TextField("Role", text: $model.role, prompt: Text("e.g. Investment banking analyst"))
-                    LabeledContent("Job listing") {
-                        Button("Choose PDF…") { isImporting = true }
-                    }
-                    editor($model.jobListing, height: 110,
-                           hint: "Drop the listing here as a PDF (Cmd+P > Save as PDF), or paste its text.")
-                    if let problem = model.importProblem {
-                        Text(problem).foregroundStyle(.red)
-                    }
+                    DocumentField(
+                        title: "Job listing", hint: "Drop a PDF here (Cmd+P > Save as PDF), or paste the text.",
+                        text: $model.jobListing)
+                    DocumentField(
+                        title: "Candidate's resume (optional)", hint: "Drop a PDF here, or paste the text.",
+                        text: $model.resume)
                 }
                 Section("Questions you plan to ask, one per line") {
-                    editor($model.questions, height: 110, hint: "e.g. What is WACC?")
+                    HintedEditor(text: $model.questions, hint: "e.g. What is WACC?")
                 }
                 Section("AI") {
                     Picker("Connect with", selection: $model.ai) {
@@ -56,23 +51,6 @@ struct SetupView: View {
             footer
         }
         .frame(minWidth: 520, minHeight: 620)
-        .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first else { return false }
-            model.importListing(from: url)
-            return model.importProblem == nil
-        } isTargeted: { isDropTarget = $0 }
-        .overlay {
-            if isDropTarget { Rectangle().strokeBorder(.tint, lineWidth: 3).allowsHitTesting(false) }
-        }
-        .onChange(of: model.jobListing) { _, text in
-            // Text boxes turn a dropped file into its path, so read the file instead.
-            let path = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard path.hasPrefix("/") || path.hasPrefix("file://"), path.lowercased().hasSuffix(".pdf") else { return }
-            if let url = path.hasPrefix("/") ? URL(filePath: path) : URL(string: path) { model.importListing(from: url) }
-        }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pdf]) { result in
-            if case .success(let url) = result { model.importListing(from: url) }
-        }
     }
 
     private var hasSavedInterviews: Bool {
@@ -100,17 +78,5 @@ struct SetupView: View {
             }
         }
         .padding(14)
-    }
-
-    private func editor(_ text: Binding<String>, height: CGFloat, hint: String) -> some View {
-        TextEditor(text: text)
-            .font(.body)
-            .scrollContentBackground(.hidden)
-            .frame(height: height)
-            .overlay(alignment: .topLeading) {
-                if text.wrappedValue.isEmpty {
-                    Text(hint).foregroundStyle(.tertiary).padding(.leading, 5).allowsHitTesting(false)
-                }
-            }
     }
 }
