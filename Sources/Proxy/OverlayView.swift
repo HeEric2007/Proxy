@@ -15,6 +15,7 @@ struct OverlayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            status
             ScrollView { content }
             Divider()
             controls
@@ -26,12 +27,6 @@ struct OverlayView: View {
 
     var content: some View {
         VStack(alignment: .leading, spacing: 18) {
-            if session.problem == nil {
-                Label { Text("Connected to \(session.aiName)").foregroundStyle(.secondary) } icon: {
-                    Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(.green)
-                }
-                .font(.caption)
-            }
             if let problem = session.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
@@ -40,9 +35,7 @@ struct OverlayView: View {
                 Label(notice, systemImage: "arrow.triangle.2.circlepath").font(.callout).foregroundStyle(.secondary)
             }
             if let problem = session.saveProblem { Text(problem).font(.callout).foregroundStyle(.orange) }
-            if session.isPaused {
-                Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill")
-            } else if !session.hasHeardCandidate {
+            if !session.isPaused && !session.hasHeardCandidate {
                 listeningHint
             }
             if !session.guidance.sayNext.isEmpty { guidance }
@@ -51,6 +44,27 @@ struct OverlayView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
+    }
+
+    /// Stays put while the advice scrolls, so a paused or broken interview is hard to miss.
+    private var status: some View {
+        Group {
+            if session.isPaused {
+                Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill").foregroundStyle(.yellow)
+            } else if session.problem != nil {
+                Label("\(session.aiName) is not answering", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            } else {
+                Label { Text("Connected to \(session.aiName)").foregroundStyle(.secondary) } icon: {
+                    Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(.green)
+                }
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 2)
     }
 
     private var listeningHint: some View {
