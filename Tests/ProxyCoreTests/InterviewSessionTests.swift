@@ -71,7 +71,7 @@ private actor FlakyAI: AIProvider {
         return AsyncThrowingStream { stream in
             switch outcome {
             case .works:
-                stream.yield(message.contains("only the TERMS") ? "TERMS: - WACC (say whack)" : "SAY: Go on.")
+                stream.yield(message.contains("only the TERMS section") ? "TERMS: - WACC (say whack)" : "SAY: Go on.")
                 stream.finish()
             case .fails: stream.finish(throwing: Offline())
             case .hangs: stream.yield("SAY: Half a")

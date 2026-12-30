@@ -279,7 +279,8 @@ public final class InterviewSession {
         problem = nil
         thinking = Task {
             _ = await converse(
-                "The interviewer is about to read this out: \"\(question)\" Reply with only the TERMS lines for it."
+                "The interviewer is about to read this out: \"\(question)\" Reply with only the TERMS section for it, "
+                    + "starting with the word TERMS and a colon."
             ) { show(Guidance(reply: $0).terms) }
             isThinking = false
         }

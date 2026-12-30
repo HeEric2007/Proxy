@@ -40,12 +40,10 @@ struct OverlayView: View {
                 Label(notice, systemImage: "arrow.triangle.2.circlepath").font(.callout).foregroundStyle(.secondary)
             }
             if let problem = session.saveProblem { Text(problem).font(.callout).foregroundStyle(.orange) }
-            if !session.isPaused && !session.hasHeardCandidate {
-                listeningHint
-            }
             if !session.guidance.sayNext.isEmpty || !session.guidance.reply.isEmpty || session.picked != nil {
                 guidance
             }
+            if !session.isPaused && !session.hasHeardCandidate { silenceHint }
             if !session.setup.questions.isEmpty { questions }
             if !isSimple { transcript }
         }
@@ -83,13 +81,15 @@ struct OverlayView: View {
         .padding(.bottom, 10)
     }
 
-    private var listeningHint: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Listening. Nothing heard from the candidate yet.")
-            Text("If they are already talking, allow Proxy in System Settings > Privacy & Security > "
-                + "Screen & System Audio Recording, then start again.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+    /// Waits a while, since nobody has done anything wrong if the interview has only just started.
+    private var silenceHint: some View {
+        TimelineView(.periodic(from: session.startedAt, by: 5)) { context in
+            if context.date.timeIntervalSince(session.startedAt) >= 30 {
+                Text("Nothing heard from the candidate yet. If they are already talking, allow Proxy in System Settings > "
+                    + "Privacy & Security > Screen & System Audio Recording, then start again.")
+                    .font(.callout)
+                    .foregroundStyle(.orange)
+            }
         }
     }
 
@@ -150,8 +150,13 @@ struct OverlayView: View {
 
     @ViewBuilder private var feedback: some View {
         section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
-        section("Incorrect", color: .red) { bullets(shown.incorrect) }
-        section("Weak or missing", color: .orange) { bullets(shown.weak) }
+        // Asking the interviewer something is not an answer to mark.
+        if shown.reply.isEmpty || !shown.incorrect.isEmpty {
+            section("Incorrect", color: .red) { bullets(shown.incorrect) }
+        }
+        if shown.reply.isEmpty || !shown.weak.isEmpty {
+            section("Weak or missing", color: .orange) { bullets(shown.weak) }
+        }
         tip
         if !shown.better.isEmpty { section("Better answer") { Text(shown.better) } }
     }
@@ -243,7 +248,7 @@ struct OverlayView: View {
     private var controls: some View {
         HStack {
             Button { session.respondNow() } label: {
-                Label(session.isThinking ? "Answering…" : "Answer now", systemImage: "sparkles")
+                Label(session.isThinking ? "Answering…" : "Answer now", systemImage: "sparkles").fixedSize()
             }
             .buttonStyle(CallButtonStyle())
             .disabled(session.isThinking)

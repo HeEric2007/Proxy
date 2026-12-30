@@ -16,11 +16,13 @@ actor DemoListener: CallListening {
             let lines: [(Speaker, String)] = [
                 (.interviewer, "What is WACC?"),
                 (.candidate, "It's the blended return debt and equity investors expect, and you use it to discount levered free cash flow."),
-                (.interviewer, "Can you walk me through a DCF?"),
-                (.candidate, "You project free cash flows for five years, add a terminal value, and discount it all back to today."),
+                (.interviewer, "Think about who that cash belongs to, and try again."),
+                (.candidate, "Right, it's unlevered free cash flow, because it goes to both lenders and shareholders."),
+                (.interviewer, "Do you have any questions for me?"),
+                (.candidate, "What's the salary?"),
             ]
             for (index, (speaker, line)) in lines.enumerated() {
-                try? await Task.sleep(for: .seconds(index == 2 ? 8 : 1))
+                try? await Task.sleep(for: .seconds(index == 0 ? 6 : index.isMultiple(of: 2) ? 8 : 1))
                 guard !Task.isCancelled else { return }
                 if speaker == .candidate {
                     // Pretends the answer took eight seconds to say.
