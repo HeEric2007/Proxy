@@ -129,9 +129,7 @@ public actor CodexProvider: AIProvider {
 
         let output = stdout.fileHandleForReading
         Task { [weak self] in
-            do {
-                for try await line in output.bytes.lines { await self?.receive(line, from: process) }
-            } catch {}
+            for await line in output.outputLines { await self?.receive(line, from: process) }
             await self?.ended(process)
         }
     }
