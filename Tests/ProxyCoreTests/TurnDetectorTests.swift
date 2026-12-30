@@ -12,10 +12,10 @@ private let start = Date(timeIntervalSince1970: 0)
     #expect(detector.isFinished(at: start + 3.5))
 }
 
-@Test func ignoresShortRemarksAndResets() {
+@Test func waitsLongerOnShortRemarksAndResets() {
     var detector = TurnDetector(pause: 2, minimumWords: 3)
     detector.heard(unansweredWords: 2, at: start)
-    #expect(!detector.isFinished(at: start + 60))
+    #expect(!detector.isFinished(at: start + 3))
     detector.heard(unansweredWords: 8, at: start + 60)
     detector.reset()
     #expect(!detector.isFinished(at: start + 120))
@@ -30,4 +30,18 @@ private let start = Date(timeIntervalSince1970: 0)
     // Music or noise never stops, but no new words have arrived for a long time.
     detector.talking(at: start + 9)
     #expect(detector.isFinished(at: start + 9.1))
+}
+
+@Test func shortAnswersNeedALongerSilence() {
+    let start = Date.now
+    var detector = TurnDetector()
+    detector.interviewerTalking(at: start)
+    detector.talking(at: start + 2)
+    detector.heard(unansweredWords: 3, at: start + 2)
+    #expect(!detector.isFinished(at: start + 5))
+    #expect(detector.isFinished(at: start + 6.1))
+
+    // "Yeah, sure" while the interviewer carries on talking.
+    detector.interviewerTalking(at: start + 3)
+    #expect(!detector.isFinished(at: start + 20))
 }

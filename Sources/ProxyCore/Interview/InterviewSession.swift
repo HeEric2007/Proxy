@@ -415,8 +415,8 @@ public final class InterviewSession {
         case .talking(.candidate, let time):
             detector.talking(at: time)
             answerTimer.talking(at: time)
-        case .talking(.interviewer, _):
-            break
+        case .talking(.interviewer, let time):
+            detector.interviewerTalking(at: time)
         }
     }
 
@@ -428,8 +428,15 @@ public final class InterviewSession {
         if !isThinking, !isPaused, detector.isFinished(at: now) { respondNow() }
     }
 
+    /// Sounds people make while they think.
+    private static let fillers: Set = ["um", "uh", "er", "erm", "hmm", "mm", "mhm"]
+
     private var candidateWords: Int {
         transcript.entries.filter { $0.speaker == .candidate }
-            .reduce(0) { $0 + $1.text.split(separator: " ").count }
+            .reduce(0) { count, entry in
+                count + entry.text.split(separator: " ").filter {
+                    !Self.fillers.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters))
+                }.count
+            }
     }
 }
