@@ -9,6 +9,8 @@ public struct Guidance: Sendable, Equatable {
     public var again = ""
     /// Something the interviewer can read out to help the candidate improve this answer.
     public var help = ""
+    /// How to pronounce the jargon in what to say, and what it means.
+    public var terms = ""
     public var meaning = ""
     public var incorrect = ""
     public var weak = ""
@@ -41,6 +43,7 @@ public struct Guidance: Sendable, Equatable {
         sayNext = section("SAY")
         again = optional("AGAIN")
         help = optional("HELP")
+        terms = optional("TERMS")
         meaning = section("MEANT")
         incorrect = optional("WRONG")
         weak = optional("WEAK")
@@ -48,7 +51,7 @@ public struct Guidance: Sendable, Equatable {
         covered = Set(section("COVERED").split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) })
     }
 
-    private static let tags = ["REPLY", "SAY", "MEANT", "WRONG", "WEAK", "AGAIN", "HELP", "BETTER", "COVERED"]
+    private static let tags = ["REPLY", "SAY", "TERMS", "MEANT", "WRONG", "WEAK", "AGAIN", "HELP", "BETTER", "COVERED"]
 
     private static func heading(in line: String) -> (String, String)? {
         let bare = line.trimmingCharacters(in: CharacterSet(charactersIn: "*# "))

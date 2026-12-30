@@ -5,6 +5,7 @@ import Testing
     let guidance = Guidance(reply: """
     REPLY: It is a team of 12.
     SAY: Why unlevered?
+    TERMS: - Unlevered: before debt payments
     MEANT: They described a blended rate.
     WRONG:
     - Levered cash flow: it should be unlevered.
@@ -19,6 +20,7 @@ import Testing
     #expect(guidance.sayNext == "Why unlevered?")
     #expect(guidance.incorrect == "- Levered cash flow: it should be unlevered.\n- Tax: left out.")
     #expect(guidance.weak.isEmpty)
+    #expect(guidance.terms == "- Unlevered: before debt payments")
     #expect(guidance.again == "Better: you named both parts.")
     #expect(guidance.help == "Think about who that cash belongs to, then try again.")
     #expect(guidance.better == "WACC discounts unlevered cash flow.")

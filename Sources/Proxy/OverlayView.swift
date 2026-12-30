@@ -109,6 +109,9 @@ struct OverlayView: View {
             }
             .foregroundStyle(.secondary)
             Text(pickedQuestion ?? shown.sayNext).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            if pickedQuestion == nil && !shown.terms.isEmpty {
+                bullets(shown.terms).font(.callout).foregroundStyle(.secondary)
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

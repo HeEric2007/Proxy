@@ -54,6 +54,9 @@ public enum InterviewPrompt {
         SAY: What the interviewer should say next, after any reply, as natural speech, 1-2 sentences. Either one follow-up that \
         probes this answer, or a short transition into the next planned question not yet asked. Do not reveal \
         the right answer. Prefer moving on after two follow-ups.
+        TERMS: Up to 3 bullets starting with "- " for jargon the interviewer has to read out in REPLY or SAY, each like \
+        "WACC (say whack): the average cost of a company's funding". Give the way to say it only if it is not obvious \
+        from the spelling. Write none if there is no jargon.
         MEANT: What the candidate said, for someone outside the field. 1-2 sentences.
         WRONG: Up to 3 bullets starting with "- ", each giving the incorrect claim, the correction, and \
         (sure) or (check this). Only factual errors. Write none if there are none.
