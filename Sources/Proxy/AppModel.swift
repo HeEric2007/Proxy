@@ -83,7 +83,8 @@ final class AppModel {
     func importListing(from url: URL) {
         do {
             jobListing = try JobListingImporter.text(from: url)
-            importProblem = nil
+            importProblem = jobListing.count < JobListingImporter.characterLimit ? nil
+                : "That PDF is very long, so only the first part was added. Check that it has the listing."
         } catch {
             importProblem = error.localizedDescription
         }

@@ -15,8 +15,8 @@ public enum JobListingImporter {
         }
     }
 
-    /// Long enough for any listing, short enough to keep replies fast.
-    static let characterLimit = 20_000
+    /// Plenty for a listing. Printed web pages can run on much longer.
+    public static let characterLimit = 40_000
 
     public static func text(from url: URL) throws -> String {
         let scoped = url.startAccessingSecurityScopedResource()
