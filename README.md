@@ -3,10 +3,12 @@
 A Mac overlay that helps you run a mock interview in a field you don't know. It listens to the call and, after
 each answer, shows:
 
-- what to say next
+- what to say next, with how to pronounce any jargon and what it means
+- an answer you can give when the candidate asks you something
 - what the candidate meant, in plain English
 - what was incorrect, weak or missing
 - a tip you can read out to help them improve the answer, and a stronger version of it
+- how another try compares with the last one
 - which of your planned questions you have asked
 - how long the answer took, and how long the interview has been going
 
@@ -36,9 +38,12 @@ appears in screen shares.
 2. Add your questions, or click **Suggest questions**. Suggestions come with notes on what a good answer covers.
 3. Put on headphones, so your microphone does not pick up the candidate. Run the **sound check** to make sure both
    sides can be heard. macOS asks for microphone and system audio access the first time.
-4. Click **Start interview**. Advice appears about three seconds after the candidate stops talking. Click
+4. Click **Start interview**. The overlay suggests how to open. Advice appears three to five
+   seconds after the candidate stops talking. Click
    **Answer now** or press Control+Option+Space to get it sooner. The arrows step back through earlier answers, and
    the pause button stops listening during small talk.
+5. **Move on**, **Easier** and **Harder** change what to say next. Click one of your questions to ask it next, or its
+   circle to check it off yourself. The **AA** button shows only what to say, in larger text.
 
 ## Privacy
 
