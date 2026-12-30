@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import ProxyCore
 
@@ -27,4 +28,15 @@ private func final(_ text: String) -> LiveTranscriber.Update { .init(text: text,
     #expect(transcript.takeUnsent().isEmpty)
     transcript.apply(final(" Second part."), from: .candidate)
     #expect(transcript.takeUnsent() == "Candidate: Second part.")
+}
+
+@Test func ordersByWhenWordsWereSaidNotWhenTheyArrived() {
+    var transcript = Transcript()
+    let start = Date.now
+    transcript.apply(.init(text: "A blended rate.", isFinal: true, spokenAt: start + 5), from: .candidate)
+    transcript.apply(.init(text: "What is WACC?", isFinal: true, spokenAt: start + 1), from: .interviewer)
+    #expect(transcript.takeUnsent() == "Interviewer: What is WACC?\nCandidate: A blended rate.")
+    transcript.apply(.init(text: "Which cash flow?", isFinal: true, spokenAt: start + 9), from: .interviewer)
+    #expect(transcript.takeUnsent() == "Interviewer: Which cash flow?")
+    #expect(transcript.entries.count == 3)
 }

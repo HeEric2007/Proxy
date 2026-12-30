@@ -11,7 +11,7 @@ actor DemoListener: CallListening {
 
     private var script: Task<Void, Never>?
 
-    func start(vocabulary: [String], onUpdate: @escaping @Sendable (Speaker, LiveTranscriber.Update) -> Void) {
+    func start(vocabulary: [String], onEvent: @escaping @Sendable (CallEvent) -> Void) {
         script = Task {
             let lines: [(Speaker, String)] = [
                 (.interviewer, "What is WACC?"),
@@ -20,7 +20,7 @@ actor DemoListener: CallListening {
             for (speaker, line) in lines {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { return }
-                onUpdate(speaker, .init(text: line, isFinal: true))
+                onEvent(.words(speaker, .init(text: line, isFinal: true)))
             }
         }
     }

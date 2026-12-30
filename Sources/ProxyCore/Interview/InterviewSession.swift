@@ -54,8 +54,8 @@ public final class InterviewSession {
         problem = nil
         do {
             try await provider.start(systemPrompt: InterviewPrompt.system(for: setup))
-            try await listener.start(vocabulary: Vocabulary.terms(in: setup)) { [weak self] speaker, update in
-                Task { @MainActor in self?.receive(update, from: speaker) }
+            try await listener.start(vocabulary: Vocabulary.terms(in: setup)) { [weak self] event in
+                Task { @MainActor in self?.receive(event) }
             }
         } catch {
             problem = error.localizedDescription
@@ -123,9 +123,16 @@ public final class InterviewSession {
         }
     }
 
-    func receive(_ update: LiveTranscriber.Update, from speaker: Speaker) {
-        transcript.apply(update, from: speaker)
-        if speaker == .candidate { hasHeardCandidate = true }
+    private func receive(_ event: CallEvent) {
+        switch event {
+        case .words(let speaker, let update):
+            transcript.apply(update, from: speaker)
+            if speaker == .candidate { hasHeardCandidate = true }
+        case .talking(.candidate, let time):
+            detector.talking(at: time)
+        case .talking(.interviewer, _):
+            break
+        }
     }
 
     private func checkForFinishedAnswer() {

@@ -3,11 +3,11 @@ import Testing
 @testable import ProxyCore
 
 private actor FakeListener: CallListening {
-    private var report: (@Sendable (Speaker, LiveTranscriber.Update) -> Void)?
-    func start(vocabulary: [String], onUpdate: @escaping @Sendable (Speaker, LiveTranscriber.Update) -> Void) { report = onUpdate }
+    private var report: (@Sendable (CallEvent) -> Void)?
+    func start(vocabulary: [String], onEvent: @escaping @Sendable (CallEvent) -> Void) { report = onEvent }
     func flush() {}
     func stop() { report = nil }
-    func say(_ text: String, as speaker: Speaker) { report?(speaker, .init(text: text, isFinal: true)) }
+    func say(_ text: String, as speaker: Speaker) { report?(.words(speaker, .init(text: text, isFinal: true))) }
 }
 
 private actor FakeAI: AIProvider {
@@ -40,4 +40,42 @@ private actor FakeAI: AIProvider {
     #expect(session.exchanges.count == 1)
     await session.stop()
     #expect(session.phase == .idle)
+}
+
+private actor FlakyAI: AIProvider {
+    struct Offline: LocalizedError { var errorDescription: String? { "Offline" } }
+    var messages: [String] = []
+    func start(systemPrompt: String) {}
+    func stop() {}
+    func send(_ message: String) -> AsyncThrowingStream<String, Error> {
+        messages.append(message)
+        let fails = messages.count == 1
+        return AsyncThrowingStream { stream in
+            if fails { stream.finish(throwing: Offline()) } else { stream.yield("SAY: Go on."); stream.finish() }
+        }
+    }
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func resendsAnAnswerThatFailedAndCanStartAgain() async throws {
+    let listener = FakeListener(), ai = FlakyAI()
+    let session = InterviewSession(listener: listener, detector: TurnDetector(pause: 60))
+    await session.start(setup: InterviewSetup(), provider: ai)
+    await listener.say("The first answer.", as: .candidate)
+    try await Task.sleep(for: .milliseconds(100))
+    session.respondNow()
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(session.problem == "Offline")
+    #expect(session.exchanges.isEmpty)
+
+    session.respondNow()
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(session.problem == nil)
+    #expect(await ai.messages == ["Candidate: The first answer.", "Candidate: The first answer."])
+    #expect(session.exchanges.count == 1)
+
+    await session.stop()
+    await session.start(setup: InterviewSetup(), provider: ai)
+    #expect(session.phase == .running)
+    #expect(session.exchanges.isEmpty && session.transcript.entries.isEmpty)
+    await session.stop()
 }
