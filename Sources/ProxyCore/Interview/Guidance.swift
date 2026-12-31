@@ -22,6 +22,9 @@ public struct Guidance: Sendable, Equatable {
 
     public init() {}
 
+    /// The AI sometimes leaves a section out, which must not hide the others.
+    public var hasFeedback: Bool { ![meaning, incorrect, weak, again, help, better].allSatisfy(\.isEmpty) }
+
     public init(reply: String) {
         var sections: [String: String] = [:]
         var current: String?

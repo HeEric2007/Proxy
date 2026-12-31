@@ -33,3 +33,8 @@ import Testing
     #expect(guidance.meaning == "They descr")
     #expect(guidance.incorrect.isEmpty)
 }
+
+@Test func aMissingSectionDoesNotHideTheOthers() {
+    #expect(!Guidance(reply: "SAY: Why?\nTERMS: none\nMEANT:").hasFeedback)
+    #expect(Guidance(reply: "SAY: Why?\nWEAK: - Skipped the discount rate.").hasFeedback)
+}

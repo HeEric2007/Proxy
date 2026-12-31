@@ -100,7 +100,7 @@ struct OverlayView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.tint.opacity(0.16), in: .rect(cornerRadius: 12))
-        if !shown.meaning.isEmpty { details }
+        if shown.hasFeedback { details }
     }
 
     @ViewBuilder private var details: some View {
@@ -121,7 +121,9 @@ struct OverlayView: View {
     }
 
     @ViewBuilder private var feedback: some View {
-        section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning.isEmpty ? "…" : shown.meaning) }
+        if !shown.meaning.isEmpty {
+            section("In plain English" + (talkedFor.map { " · talked for \($0)" } ?? "")) { Text(shown.meaning) }
+        }
         // Asking the interviewer something is not an answer to mark.
         if shown.reply.isEmpty || !shown.incorrect.isEmpty {
             section("Incorrect", color: .red) { bullets(shown.incorrect) }
