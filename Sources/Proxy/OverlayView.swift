@@ -3,7 +3,6 @@ import SwiftUI
 
 struct OverlayView: View {
     let model: AppModel
-    @State private var showsTranscript = false
     @State private var note = ""
     @State private var isSending = false
     /// Shows only what the interviewer has to say, in larger text.
@@ -20,7 +19,7 @@ struct OverlayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            status
+            StatusLine(session: session)
             Divider()
             // Without clipping, scrolled advice covers the status line.
             ScrollView { content }.clipped()
@@ -48,40 +47,10 @@ struct OverlayView: View {
             }
             if !session.isPaused && !session.hasHeardCandidate { silenceHint }
             if !session.setup.questions.isEmpty { questions }
-            if !isSimple { transcript }
+            if !isSimple { TranscriptSection(session: session) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
-    }
-
-    /// Stays put while the advice scrolls, so a paused or broken interview is hard to miss.
-    private var status: some View {
-        HStack {
-            if session.isPaused {
-                Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill").foregroundStyle(.yellow)
-            } else if session.problem != nil {
-                Label("\(session.aiName) is not answering", systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
-            } else {
-                Label { Text("Connected to \(session.aiName)").foregroundStyle(.secondary) } icon: {
-                    Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(.green)
-                }
-            }
-            Spacer(minLength: 8)
-            Group {
-                if session.answerSeconds > 0 { Text("Answer \(TimeInterval(session.answerSeconds).minutesAndSeconds) ·") }
-                Text(session.startedAt, style: .timer).fixedSize()
-                    .help("Time since the interview started")
-            }
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-        }
-        .lineLimit(1)
-        .font(.callout)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
     }
 
     /// Waits a while, since nobody has done anything wrong if the interview has only just started.
@@ -231,23 +200,6 @@ struct OverlayView: View {
         .foregroundStyle(done ? .secondary : .primary)
     }
 
-    private var transcript: some View {
-        DisclosureGroup("Transcript", isExpanded: $showsTranscript) {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(session.transcript.entries.suffix(12)) { entry in
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(entry.speaker == .interviewer ? "You" : "Candidate")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text(entry.text)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 6)
-        }
-        .foregroundStyle(.secondary)
-    }
-
     /// For fixing misheard words or asking the AI something.
     private var noteField: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -325,18 +277,91 @@ struct OverlayView: View {
             Text(isArriving ? "Checking…" : "Nothing found").foregroundStyle(.secondary)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, line in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("•").foregroundStyle(.secondary)
-                        Text(styled(line)).fixedSize(horizontal: false, vertical: true)
-                    }
+                ForEach(Array(text.split(separator: "\n").enumerated()), id: \.offset) { _, line in Bullet(line: line) }
+            }
+        }
+    }
+}
+
+// These are separate views so that a new word or a passing second redraws only the part that shows it.
+
+/// Stays put while the advice scrolls, so a paused or broken interview is hard to miss.
+private struct StatusLine: View {
+    let session: InterviewSession
+
+    var body: some View {
+        HStack {
+            if session.isPaused {
+                Label("Paused. Proxy is not listening.", systemImage: "pause.circle.fill").foregroundStyle(.yellow)
+            } else if session.problem != nil {
+                Label("\(session.aiName) is not answering", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            } else {
+                Label { Text("Connected to \(session.aiName)").foregroundStyle(.secondary) } icon: {
+                    Image(systemName: "circle.fill").imageScale(.small).foregroundStyle(.green)
                 }
             }
+            Spacer(minLength: 8)
+            Group {
+                if session.answerSeconds > 0 { Text("Answer \(TimeInterval(session.answerSeconds).minutesAndSeconds) ·") }
+                Text(session.startedAt, style: .timer).fixedSize()
+                    .help("Time since the interview started")
+            }
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+    }
+}
+
+private struct TranscriptSection: View {
+    let session: InterviewSession
+    @State private var isOpen = false
+
+    var body: some View {
+        DisclosureGroup("Transcript", isExpanded: $isOpen) {
+            // Following every word takes work, so only do it while someone can see it.
+            if isOpen { TranscriptLines(session: session) }
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
+private struct TranscriptLines: View {
+    let session: InterviewSession
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(session.transcript.entries.suffix(12)) { entry in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(entry.speaker == .interviewer ? "You" : "Candidate")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text(entry.text)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 6)
+    }
+}
+
+private struct Bullet: View {
+    let line: Substring
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("•").foregroundStyle(.secondary)
+            Text(styled).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     /// Shows the AI's bold text and turns its certainty note into plain words.
-    private func styled(_ line: Substring) -> AttributedString {
+    private var styled: AttributedString {
         let text = line.trimmingCharacters(in: CharacterSet(charactersIn: "-• "))
             .replacingOccurrences(of: " (sure)", with: "")
             .replacingOccurrences(of: "(check this)", with: "**Double-check this.**")

@@ -24,7 +24,10 @@ final class OverlayController {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.contentMinSize = NSSize(width: 320, height: 320)
-        panel.contentView = NSHostingView(rootView: OverlayView(model: model))
+        let content = NSHostingView(rootView: OverlayView(model: model))
+        // The panel sets its own limits, so there is no need to measure the advice for them on every change.
+        content.sizingOptions = []
+        panel.contentView = content
         if !panel.setFrameUsingName("Overlay"), let screen = NSScreen.main?.visibleFrame {
             panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 420, y: screen.maxY - 20))
         }
