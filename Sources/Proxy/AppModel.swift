@@ -80,6 +80,7 @@ final class AppModel {
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private lazy var overlay = OverlayController(model: self)
     @ObservationIgnored private var hotKey: HotKey?
+    @ObservationIgnored private var stayingAwake: (any NSObjectProtocol)?
 
     init() {
         let defaults = UserDefaults.standard
@@ -173,6 +174,9 @@ final class AppModel {
         await soundCheck.stop()
         await session.start(setup: setup, provider: provider(for: ai), backup: backup.map(provider(for:)))
         guard session.phase == .running else { return }
+        // Nobody touches the Mac while they listen, and it would otherwise go to sleep mid-answer.
+        stayingAwake = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiated, .idleDisplaySleepDisabled], reason: "Running an interview")
         overlay.show()
         session.open()
         hotKey = HotKey { [weak self] in self?.session.respondNow() }
@@ -182,6 +186,8 @@ final class AppModel {
         hotKey = nil
         overlay.hide()
         await session.stop()
+        if let stayingAwake { ProcessInfo.processInfo.endActivity(stayingAwake) }
+        stayingAwake = nil
         // The feedback report is waiting in the setup window.
         NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.makeKeyAndOrderFront(nil)
         NSApp.activate()
