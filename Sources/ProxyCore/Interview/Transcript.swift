@@ -11,6 +11,8 @@ public struct Transcript: Sendable, Equatable {
         fileprivate var changing = ""
         /// How many words the AI has been given. Counted in words because settling can change the punctuation.
         fileprivate var sent = 0
+        fileprivate var settledWords = 0
+        fileprivate var spokenWords = 0
 
         public var text: String { raw.trimmingCharacters(in: .whitespaces) }
         fileprivate var raw: String { joined(with: changing) }
@@ -21,16 +23,32 @@ public struct Transcript: Sendable, Equatable {
     }
 
     public private(set) var entries: [Entry] = []
+    /// Words the candidate has said, without the "um"s. Kept up to date here, since counting a long call is slow.
+    private(set) var candidateWords = 0
+    /// Sounds people make while they think.
+    private static let fillers: Set = ["um", "uh", "er", "erm", "hmm", "mm", "mhm"]
 
     public init() {}
 
     public mutating func apply(_ update: LiveTranscriber.Update, from speaker: Speaker) {
         guard let index = openEntry(for: speaker, update: update) else { return }
+        let before = entries[index].spokenWords
+        let words = Self.countWords(in: update.text)
         if update.isFinal {
             entries[index].settled = entries[index].joined(with: update.text)
             entries[index].changing = ""
+            entries[index].settledWords += words
+            entries[index].spokenWords = entries[index].settledWords
         } else {
             entries[index].changing = update.text
+            entries[index].spokenWords = entries[index].settledWords + words
+        }
+        if speaker == .candidate { candidateWords += entries[index].spokenWords - before }
+    }
+
+    private static func countWords(in text: String) -> Int {
+        text.split(separator: " ").count {
+            !fillers.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters))
         }
     }
 

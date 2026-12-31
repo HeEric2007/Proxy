@@ -227,7 +227,7 @@ public final class InterviewSession {
         isThinking = true
         problem = nil
         thinking = Task {
-            let words = candidateWords
+            let words = transcript.candidateWords
             let heard = [carriedOver, transcript.takeUnsent()].filter { !$0.isEmpty }.joined(separator: "\n")
             carriedOver = ""
             if heard.isEmpty {
@@ -465,19 +465,7 @@ public final class InterviewSession {
         let now = Date()
         let lastWords = transcript.entries.last { $0.speaker == .candidate }?.text
         detector.heard(
-            unansweredWords: candidateWords - answeredWords, isQuestion: lastWords?.hasSuffix("?") == true, at: now)
+            unansweredWords: transcript.candidateWords - answeredWords, isQuestion: lastWords?.hasSuffix("?") == true, at: now)
         if !isThinking, !isPaused, detector.isFinished(at: now) { respondNow() }
-    }
-
-    /// Sounds people make while they think.
-    private static let fillers: Set = ["um", "uh", "er", "erm", "hmm", "mm", "mhm"]
-
-    private var candidateWords: Int {
-        transcript.entries.filter { $0.speaker == .candidate }
-            .reduce(0) { count, entry in
-                count + entry.text.split(separator: " ").filter {
-                    !Self.fillers.contains($0.lowercased().trimmingCharacters(in: .punctuationCharacters))
-                }.count
-            }
     }
 }

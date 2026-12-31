@@ -40,3 +40,22 @@ private func final(_ text: String) -> LiveTranscriber.Update { .init(text: text,
     #expect(transcript.takeUnsent() == "Interviewer: Which cash flow?")
     #expect(transcript.entries.count == 3)
 }
+
+@Test func countsTheCandidatesWordsAsTheyChange() {
+    var transcript = Transcript()
+    func hear(_ text: String, final: Bool = false, from speaker: Speaker = .candidate) {
+        transcript.apply(.init(text: text, isFinal: final), from: speaker)
+    }
+    hear("What is WACC?", final: true, from: .interviewer)
+    #expect(transcript.candidateWords == 0)
+    hear("Um, it")
+    #expect(transcript.candidateWords == 1)
+    hear("Um, it is the")
+    #expect(transcript.candidateWords == 3)
+    hear("Um, it's the blended", final: true)
+    #expect(transcript.candidateWords == 3)
+    hear(" cost, uh, of")
+    #expect(transcript.candidateWords == 5)
+    hear("")
+    #expect(transcript.candidateWords == 3)
+}
