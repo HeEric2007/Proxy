@@ -319,3 +319,48 @@ private actor CountingListener: CallListening {
     #expect(noMicrophone.phase == .idle)
     #expect(noMicrophone.problem == "No microphone.")
 }
+
+/// Starts slowly, sends two pieces together, then nothing for a while.
+private actor BurstyAI: AIProvider {
+    nonisolated let name = "Main"
+    func account() -> String { name }
+    func start(systemPrompt: String) {}
+    func stop() {}
+    func send(_ message: String) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { stream in
+            Task {
+                stream.yield("REPLY: none\n")
+                try? await Task.sleep(for: .milliseconds(200))
+                stream.yield("SAY: ")
+                stream.yield("Why is that?")
+                try? await Task.sleep(for: .seconds(3))
+                stream.yield("\nMEANT: It is an average.")
+                stream.finish()
+            }
+        }
+    }
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func showsWordsWithoutWaitingForTheNextOnes() async throws {
+    let listener = FakeListener()
+    let session = InterviewSession(listener: listener)
+    await session.start(setup: InterviewSetup(), provider: BurstyAI())
+    session.open()
+    while session.isThinking { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(session.guidance.sayNext.hasPrefix("Hi"))
+    await listener.say("It is a blended rate.", as: .candidate)
+    try await Task.sleep(for: .milliseconds(100))
+    session.respondNow()
+    var blanks = 0
+    let began = Date.now
+    while Date.now.timeIntervalSince(began) < 1 {
+        try await Task.sleep(for: .milliseconds(5))
+        if session.guidance.sayNext.isEmpty { blanks += 1 }
+    }
+    #expect(blanks == 0, "The earlier advice should stay up until the new advice arrives.")
+    #expect(session.guidance.sayNext == "Why is that?")
+    #expect(session.isThinking && session.isOnNewAnswer)
+    while session.isThinking { try await Task.sleep(for: .milliseconds(50)) }
+    #expect(session.guidance.meaning == "It is an average.")
+    await session.stop()
+}

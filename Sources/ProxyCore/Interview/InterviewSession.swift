@@ -42,7 +42,7 @@ public final class InterviewSession {
     /// The AI needs telling when it was wrong about which questions were asked.
     @ObservationIgnored private var changedByHand = false
     public private(set) var isThinking = false
-    /// True while advice on a new answer is on its way, rather than a change to earlier advice.
+    /// True while advice on a new answer is appearing, rather than a change to earlier advice.
     public private(set) var isOnNewAnswer = false
     public private(set) var isPaused = false
     public private(set) var hasHeardCandidate = false
@@ -246,7 +246,6 @@ public final class InterviewSession {
             if heard.isEmpty {
                 await suggest("Nothing new has been said. Suggest something else the interviewer could say now.")
             } else {
-                isOnNewAnswer = true
                 await ask(about: heard, lasting: answerTimer.take())
                 isOnNewAnswer = false
             }
@@ -260,13 +259,24 @@ public final class InterviewSession {
         var message = heard
         if seconds >= 1 { message += "\n(The candidate talked for \(Int(seconds)) seconds.)" }
         if changedByHand { message += "\n(\(askedSoFar))" }
-        guard let reply = await converse(message, show: { self.guidance = Guidance(reply: $0) }) else {
+        let before = guidance
+        let reply = await converse(message) {
+            let new = Guidance(reply: $0)
+            // The last advice stays up until there is something to replace it with.
+            guard !new.sayNext.isEmpty || !new.reply.isEmpty else { return }
+            self.guidance = new
+            self.isOnNewAnswer = true
+        }
+        guard let reply else {
+            // Half an answer would pass for a whole one.
+            guidance = before
             if !Task.isCancelled {
                 carriedOver = heard
                 answerTimer.putBack(seconds)
             }
             return
         }
+        guidance = Guidance(reply: reply)
         covered.formUnion(guidance.covered.filter { setup.questions.indices.contains($0 - 1) && !notAsked.contains($0) })
         if let picked, covered.contains(picked) { self.picked = nil }
         exchanges.append(
