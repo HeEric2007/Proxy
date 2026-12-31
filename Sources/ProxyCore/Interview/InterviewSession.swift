@@ -67,6 +67,8 @@ public final class InterviewSession {
         didSet { if answerSeconds != Int(answerTimer.seconds) { answerSeconds = Int(answerTimer.seconds) } }
     }
     @ObservationIgnored private var lastSaved = ""
+    /// Something was said since the last save.
+    @ObservationIgnored private var hasNewWords = false
     @ObservationIgnored private var provider: (any AIProvider)? { didSet { aiName = provider?.name ?? "" } }
     @ObservationIgnored private var backup: (any AIProvider)?
     /// How long a reply may go silent before it counts as failed, in seconds.
@@ -134,7 +136,7 @@ public final class InterviewSession {
                 try? await Task.sleep(for: .milliseconds(200))
                 self?.checkForFinishedAnswer()
                 ticks += 1
-                if ticks.isMultiple(of: 50) { self?.save() }
+                if ticks.isMultiple(of: 50), self?.hasNewWords == true { self?.save() }
             }
         }
     }
@@ -435,6 +437,7 @@ public final class InterviewSession {
 
     private func save() {
         guard let archive, !transcript.entries.isEmpty else { return }
+        hasNewWords = false
         let text = FeedbackReport.markdown(
             role: setup.role, date: startedAt, exchanges: exchanges, summary: summaryText,
             fullTranscript: transcript)
@@ -444,6 +447,7 @@ public final class InterviewSession {
             lastSaved = text
             saveProblem = nil
         } catch {
+            hasNewWords = true
             saveProblem = "This interview is not being saved automatically. \(error.localizedDescription)"
         }
     }
@@ -452,6 +456,7 @@ public final class InterviewSession {
         switch event {
         case .words(let speaker, let update):
             transcript.apply(update, from: speaker)
+            hasNewWords = true
             if speaker == .candidate { hasHeardCandidate = true }
         case .talking(.candidate, let time):
             detector.talking(at: time)
