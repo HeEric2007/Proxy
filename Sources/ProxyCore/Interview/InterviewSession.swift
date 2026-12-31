@@ -20,6 +20,9 @@ public final class InterviewSession {
         var reply = ""
     }
 
+    /// Shortest time between redraws while a reply arrives, in seconds.
+    private static let redrawGap = 0.12
+
     struct NoReply: LocalizedError {
         var errorDescription: String? { "It stopped responding. Check your internet connection." }
     }
@@ -418,12 +421,30 @@ public final class InterviewSession {
         var lastProgress = Date.now
         let work = Task {
             var reply = ""
+            var shownAt = Date.distantPast
+            var nextShow: Task<Void, Never>?
+            defer { nextShow?.cancel() }
             for try await piece in await provider.send(message) {
                 reply += piece
                 lastProgress = .now
-                show(reply)
+                // Pieces can arrive faster than anyone reads, and redrawing for each one wastes power. The next piece may
+                // also be a while away, so this one never waits for it.
+                let wait = Self.redrawGap - lastProgress.timeIntervalSince(shownAt)
+                if wait <= 0 {
+                    shownAt = lastProgress
+                    show(reply)
+                } else if nextShow == nil {
+                    nextShow = Task {
+                        try? await Task.sleep(for: .seconds(wait))
+                        guard !Task.isCancelled else { return }
+                        nextShow = nil
+                        shownAt = .now
+                        show(reply)
+                    }
+                }
             }
             try Task.checkCancellation()
+            show(reply)
             return reply
         }
         let watchdog = Task {
