@@ -42,6 +42,7 @@ public final class LiveTranscriber: @unchecked Sendable {
     private var silenceTimer: DispatchSourceTimer?
     private var voice = VoiceDetector()
     private var onVoice: (@Sendable (Date) -> Void)?
+    private var batches = AudioBatches()
 
     /// `vocabulary` holds names and jargon the model should expect to hear.
     public init(locale: Locale = Locale(identifier: "en-US"), vocabulary: [String] = []) {
@@ -94,6 +95,7 @@ public final class LiveTranscriber: @unchecked Sendable {
             self.startedAt = startedAt
             self.onVoice = onVoice
             secondsFed = 0
+            batches = AudioBatches()
             voice = VoiceDetector()
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now() + 0.2, repeating: 0.2)
@@ -116,7 +118,7 @@ public final class LiveTranscriber: @unchecked Sendable {
         guard let input else { return }
         let length = Double(buffer.frameLength) / buffer.format.sampleRate
         let isVoice = voice.hear(level: VoiceDetector.level(of: buffer), at: secondsFed, lasting: length)
-        input.yield(AnalyzerInput(buffer: buffer))
+        for full in batches.add(buffer) { input.yield(AnalyzerInput(buffer: full)) }
         secondsFed += length
         if isVoice { onVoice?(startedAt.addingTimeInterval(secondsFed)) }
         // Do not ask the model to settle its text early. That garbles or drops whatever is said next.
@@ -140,6 +142,7 @@ public final class LiveTranscriber: @unchecked Sendable {
         let analyzer = queue.sync {
             silenceTimer?.cancel()
             silenceTimer = nil
+            if let rest = batches.takeRest() { input?.yield(AnalyzerInput(buffer: rest)) }
             input?.finish()
             input = nil
             converter = nil
