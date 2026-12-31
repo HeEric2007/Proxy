@@ -42,6 +42,7 @@ public final class LiveTranscriber: @unchecked Sendable {
     private var silenceTimer: DispatchSourceTimer?
     private var voice = VoiceDetector()
     private var onVoice: (@Sendable (Date) -> Void)?
+    private var voiceReportedAt = -1.0
     private var batches = AudioBatches()
 
     /// `vocabulary` holds names and jargon the model should expect to hear.
@@ -95,6 +96,7 @@ public final class LiveTranscriber: @unchecked Sendable {
             self.startedAt = startedAt
             self.onVoice = onVoice
             secondsFed = 0
+            voiceReportedAt = -1
             batches = AudioBatches()
             voice = VoiceDetector()
             let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -120,7 +122,11 @@ public final class LiveTranscriber: @unchecked Sendable {
         let isVoice = voice.hear(level: VoiceDetector.level(of: buffer), at: secondsFed, lasting: length)
         for full in batches.add(buffer) { input.yield(AnalyzerInput(buffer: full)) }
         secondsFed += length
-        if isVoice { onVoice?(startedAt.addingTimeInterval(secondsFed)) }
+        // Sound arrives about 100 times a second, far more often than anyone needs to hear about it.
+        if isVoice, secondsFed - voiceReportedAt >= 0.1 {
+            voiceReportedAt = secondsFed
+            onVoice?(startedAt.addingTimeInterval(secondsFed))
+        }
         // Do not ask the model to settle its text early. That garbles or drops whatever is said next.
     }
 
