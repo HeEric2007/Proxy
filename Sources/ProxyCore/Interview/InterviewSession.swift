@@ -117,10 +117,18 @@ public final class InterviewSession {
         startedAt = .now
         lastSaved = ""
         do {
-            try await startProvider()
-            try await listener.start(vocabulary: Vocabulary.terms(in: setup)) { [weak self] event in
+            // Each takes a second or more, so they get ready at the same time.
+            async let listening: Void = listener.start(vocabulary: Vocabulary.terms(in: setup)) { [weak self] event in
                 Task { @MainActor in self?.receive(event) }
             }
+            do {
+                try await startProvider()
+            } catch {
+                // The AI's problem is the one to show, once the microphone is off again.
+                if (try? await listening) != nil { await listener.stop() }
+                throw error
+            }
+            try await listening
         } catch {
             problem = error.localizedDescription
             await self.provider?.stop()

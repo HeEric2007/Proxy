@@ -32,10 +32,11 @@ public actor CallListener: CallListening {
         transcribers = [interviewer, candidate]
         setPaused(false)
         do {
-            for (speaker, transcriber) in [(Speaker.interviewer, interviewer), (.candidate, candidate)] {
-                try await transcriber.start(
-                    onVoice: { onEvent(.talking(speaker, $0)) }, onUpdate: { onEvent(.words(speaker, $0)) })
-            }
+            async let first: Void = interviewer.start(
+                onVoice: { onEvent(.talking(.interviewer, $0)) }, onUpdate: { onEvent(.words(.interviewer, $0)) })
+            async let second: Void = candidate.start(
+                onVoice: { onEvent(.talking(.candidate, $0)) }, onUpdate: { onEvent(.words(.candidate, $0)) })
+            _ = try await (first, second)
             try await microphone.start { [self] in if !isPaused.withLock({ $0 }) { interviewer.append($0) } }
             try callAudio.start { [self] in if !isPaused.withLock({ $0 }) { candidate.append($0) } }
         } catch {

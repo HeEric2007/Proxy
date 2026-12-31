@@ -272,3 +272,50 @@ private actor FlakyAI: AIProvider {
     #expect(await session.tell("  ") == false)
     await session.stop()
 }
+
+private actor LoggedOutAI: AIProvider {
+    struct LoggedOut: LocalizedError { var errorDescription: String? { "Not logged in." } }
+    nonisolated let name = "Main"
+    func account() throws -> String { throw LoggedOut() }
+    func start(systemPrompt: String) async throws {
+        try await Task.sleep(for: .milliseconds(200))
+        throw LoggedOut()
+    }
+    func stop() {}
+    func send(_ message: String) -> AsyncThrowingStream<String, Error> { AsyncThrowingStream { $0.finish() } }
+}
+
+private actor CountingListener: CallListening {
+    struct NoMicrophone: LocalizedError { var errorDescription: String? { "No microphone." } }
+    private let works: Bool
+    private(set) var isOn = false
+    private(set) var starts = 0
+    init(works: Bool = true) { self.works = works }
+    func start(vocabulary: [String], onEvent: @escaping @Sendable (CallEvent) -> Void) throws {
+        starts += 1
+        guard works else { throw NoMicrophone() }
+        isOn = true
+    }
+    func setPaused(_ paused: Bool) {}
+    func stop() { isOn = false }
+}
+
+/// The microphone and the AI start together, so a failure on one side must not leave the other running.
+@MainActor @Test(.timeLimit(.minutes(1))) func aFailedStartSwitchesTheMicrophoneOff() async throws {
+    let listener = CountingListener()
+    let session = InterviewSession(listener: listener)
+    await session.start(setup: InterviewSetup(), provider: LoggedOutAI())
+    #expect(session.phase == .idle)
+    #expect(session.problem == "Not logged in.")
+    #expect(await listener.starts == 1)
+    #expect(await !listener.isOn)
+
+    let both = InterviewSession(listener: CountingListener(works: false))
+    await both.start(setup: InterviewSetup(), provider: LoggedOutAI())
+    #expect(both.problem == "Not logged in.")
+
+    let noMicrophone = InterviewSession(listener: CountingListener(works: false))
+    await noMicrophone.start(setup: InterviewSetup(), provider: FakeAI())
+    #expect(noMicrophone.phase == .idle)
+    #expect(noMicrophone.problem == "No microphone.")
+}
